@@ -1092,25 +1092,26 @@ function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;',
 function jsq(v){return String(v??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
 
 async function createUser(){if(!DATA||DATA.user.peran!=='ADMIN'){document.getElementById('userMsg').textContent='Akses ditolak. Hanya ADMIN yang dapat membuat akun.';return}const d={nama:document.getElementById('newName').value,username:document.getElementById('newUsername').value,pin:document.getElementById('newPin').value,peran:document.getElementById('newRole').value,kodeGuru:document.getElementById('newKode').value};try{document.getElementById('userMsg').textContent=await call('createPortalUser',TOKEN,d);['newName','newUsername','newPin','newKode'].forEach(id=>document.getElementById(id).value='');await loadUsers()}catch(e){document.getElementById('userMsg').textContent=e.message}}
-async function openGeneratorSoalAI(){
- // Buka tab secara sinkron agar tidak diblokir browser, lalu ambil URL Web App GAS
- // yang benar dari backend Portal (bukan mengarah ke /generator.html di Vercel).
- const tab=window.open('about:blank','_blank');
- if(!tab){alert('Pop-up diblokir. Izinkan pop-up untuk membuka Generator Soal AI.');return;}
- try{
-  if(!TOKEN) throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');
-  const baseUrl=String(await call('getPortalWebAppUrl',TOKEN)||'').trim();
-  if(!baseUrl || !/^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec(?:$|[?#])/.test(baseUrl)){
-   throw new Error('URL Web App Google Apps Script tidak valid. Periksa URL deployment pada pengaturan Portal.');
-  }
-  const target=new URL(baseUrl);
-  target.searchParams.set('page','generator');
-  target.searchParams.set('token',TOKEN);
-  tab.location.replace(target.toString());
- }catch(e){
-  try{tab.close();}catch(_){}
-  alert('Generator Soal AI gagal dibuka: '+(e.message||String(e)));
+function openGeneratorSoalAI(){
+ // Arahkan langsung ke Web App Apps Script, bukan ke /generator.html pada domain Vercel.
+ const win = window.open('about:blank', '_blank');
+ if (!win) {
+   alert('Izinkan pop-up untuk membuka Generator Soal AI.');
+   return;
  }
+ win.document.write('<!doctype html><title>Memuat Generator Soal AI...</title><p style="font-family:Arial;padding:24px">Menghubungkan ke Generator Soal AI...</p>');
+ call('getPortalWebAppUrl').then(function(baseUrl){
+   if (!baseUrl) {
+     win.close();
+     alert('URL Web App Apps Script tidak ditemukan.');
+     return;
+   }
+   const target = baseUrl + '?page=generator&token=' + encodeURIComponent(TOKEN);
+   win.location.replace(target);
+ }).catch(function(err){
+   win.close();
+   alert('Gagal membuka Generator Soal AI: ' + (err && err.message ? err.message : err));
+ });
 }
 
 /* ===== MODUL TAHFIDZ PORTAL V1.0 ===== */
