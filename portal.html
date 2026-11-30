@@ -167,7 +167,7 @@
 </div></main></div></div></div>
 <script>
 let TOKEN='',DATA=null,USERS=[],CLASS_MONITOR_TIMER=null;
-function call(fn,...args){return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(e))[fn](...args))}
+async function call(fn,...args){const r=await fetch('/api/portal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:fn,args})});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||'Permintaan gagal.');return j.data;}
 async function prosesLoginPortal(){document.getElementById('err').textContent='Memeriksa akun...';try{const r=await call('loginPortal',document.getElementById('username').value,document.getElementById('pin').value);TOKEN=r.token;let chosen=r.user.peran;if(r.roles&&r.roles.length>1){const answer=prompt('Akun ini memiliki beberapa peran: '+r.roles.join(', ')+'\nKetik peran yang ingin digunakan:',r.user.peran);if(answer===null){await call('logoutPortal',TOKEN);TOKEN='';return;}chosen=answer.trim().toUpperCase();if(!r.roles.includes(chosen)){document.getElementById('err').textContent='Peran tidak sesuai dengan akun.';await call('logoutPortal',TOKEN);TOKEN='';return;}await call('activatePortalRole',TOKEN,chosen);}DATA=await call('getPortalDashboard',TOKEN);render();document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden')}catch(e){document.getElementById('err').textContent=e.message}}
 window.prosesLoginPortal=prosesLoginPortal;
 function render(){
@@ -184,9 +184,6 @@ function render(){
  document.getElementById('nav').innerHTML=DATA.menus.filter(m=>!(role==='GURU'&&['rapor wali kelas','nilai & rapor'].includes(String(m).toLowerCase()))).map(m=>`<button onclick="showModule('${m.replace(/'/g,"\'") }')">${m}</button>`).join('');
  if(['ADMIN','TU','GURU'].includes(role)){
   document.getElementById('nav').innerHTML += '<button onclick=\"openGeneratorSoalAI()\">✦ Generator Soal AI</button>';
- }
- if(['ADMIN','TU','GURU'].includes(role)){
-  document.getElementById('nav').innerHTML += '<button onclick="openGeneratorSoalAI(\'bank\')">📚 Bank Soal Saya</button>';
  }
  if(role==='ADMIN'){
   const menuNames=(DATA.menus||[]).map(x=>String(x).trim().toLowerCase());
@@ -945,7 +942,7 @@ async function loadRingkasanKehadiran(){
  if(dateEl&&!dateEl.value){const d=new Date();dateEl.value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);}
  const date=dateEl?dateEl.value:'';info.textContent='Memuat ringkasan kehadiran...';
  try{
-  const r=await new Promise((resolve,reject)=>{google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).getRingkasanKehadiranPortal(TOKEN,date)}),fmt=n=>Number(n||0).toLocaleString('id-ID');
+  const r=await call('getRingkasanKehadiranPortal',TOKEN,date),fmt=n=>Number(n||0).toLocaleString('id-ID');
   const t=r.teacher||{},s=r.santri||{};
   document.getElementById('summaryTeacherStats').innerHTML=[['Jadwal Guru',t.total],['Hadir',t.hadir],['Izin',t.izin],['Sakit',t.sakit],['Tidak Hadir',t.tidakHadir],['Belum Absen',t.belum]].map(x=>`<div class="stat"><small>${x[0]}</small><b>${fmt(x[1])}</b></div>`).join('');
   document.getElementById('summaryStudentStats').innerHTML=[['Absensi Santri Tercatat',s.total],['Hadir',s.hadir],['Izin',s.izin],['Sakit',s.sakit],['Alpa',s.alpa]].map(x=>`<div class="stat"><small>${x[0]}</small><b>${fmt(x[1])}</b></div>`).join('');
@@ -1095,24 +1092,25 @@ function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;',
 function jsq(v){return String(v??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
 
 async function createUser(){if(!DATA||DATA.user.peran!=='ADMIN'){document.getElementById('userMsg').textContent='Akses ditolak. Hanya ADMIN yang dapat membuat akun.';return}const d={nama:document.getElementById('newName').value,username:document.getElementById('newUsername').value,pin:document.getElementById('newPin').value,peran:document.getElementById('newRole').value,kodeGuru:document.getElementById('newKode').value};try{document.getElementById('userMsg').textContent=await call('createPortalUser',TOKEN,d);['newName','newUsername','newPin','newKode'].forEach(id=>document.getElementById(id).value='');await loadUsers()}catch(e){document.getElementById('userMsg').textContent=e.message}}
-function openGeneratorSoalAI(tab){
- // Buka tab kosong secara langsung agar tidak diblokir browser sebagai pop-up.
- const win=window.open('about:blank','_blank');
- if(!win){
-   alert('Izinkan pop-up untuk membuka Generator Soal AI.');
-   return;
+async function openGeneratorSoalAI(){
+ // Buka tab secara sinkron agar tidak diblokir browser, lalu ambil URL Web App GAS
+ // yang benar dari backend Portal (bukan mengarah ke /generator.html di Vercel).
+ const tab=window.open('about:blank','_blank');
+ if(!tab){alert('Pop-up diblokir. Izinkan pop-up untuk membuka Generator Soal AI.');return;}
+ try{
+  if(!TOKEN) throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');
+  const baseUrl=String(await call('getPortalWebAppUrl',TOKEN)||'').trim();
+  if(!baseUrl || !/^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec(?:$|[?#])/.test(baseUrl)){
+   throw new Error('URL Web App Google Apps Script tidak valid. Periksa URL deployment pada pengaturan Portal.');
+  }
+  const target=new URL(baseUrl);
+  target.searchParams.set('page','generator');
+  target.searchParams.set('token',TOKEN);
+  tab.location.replace(target.toString());
+ }catch(e){
+  try{tab.close();}catch(_){}
+  alert('Generator Soal AI gagal dibuka: '+(e.message||String(e)));
  }
- win.document.write('<!doctype html><title>Memuat Generator Soal AI...</title><p style="font-family:Arial;padding:24px">Menghubungkan ke Generator Soal AI...</p>');
- google.script.run
-   .withSuccessHandler(function(baseUrl){
-     if(!baseUrl){win.close();alert('URL Web App tidak ditemukan. Periksa deployment Apps Script.');return;}
-     win.location.href=baseUrl+'?page=generator&token='+encodeURIComponent(TOKEN)+(tab==='bank'?'&tab=bank':'');
-   })
-   .withFailureHandler(function(err){
-     win.close();
-     alert('Gagal mengambil URL Web App: '+(err&&err.message?err.message:err));
-   })
-   .getPortalWebAppUrl();
 }
 
 /* ===== MODUL TAHFIDZ PORTAL V1.0 ===== */
