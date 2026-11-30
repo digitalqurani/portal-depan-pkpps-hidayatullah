@@ -2205,212 +2205,115 @@ function koreksiAbsensiAdminPortal(token, rowNumber, dateKey, scheduleId, newSta
   } finally { lock.releaseLock(); }
 }
 
-/* ===== MODUL GENERATOR SOAL AI ===== */
-/* =====================================================================
-   GENERATOR SOAL AI — PKPPS HIDAYATULLAH KARIMUN
-   Add-on backend. Uses the existing Portal session and account database.
-   ===================================================================== */
+/* ===== MODUL GENERATOR SOAL AI HYBRID V2 ===== */
 const SOAL_AI_CFG_ = {
-  SHEET: 'BANK_SOAL_AI',
-  MODEL_DEFAULT: 'openai/gpt-oss-20b',
-  MAX_MATERI: 18000,
-  MAX_TOTAL: 60
+  SHEET: 'BANK_SOAL_AI', MODEL_DEFAULT: 'openai/gpt-oss-20b',
+  MODEL_LARGE: 'openai/gpt-oss-120b', MAX_MATERI: 24000, MAX_TOTAL: 60,
+  MAX_UPLOAD_BYTES: 5 * 1024 * 1024
 };
+const SOAL_AI_HEADERS_ = ['ID','Waktu','ID Pengguna','Nama Guru','Mata Pelajaran','Program','Kelas','Jenis Ujian','Judul','Jumlah PG','Jumlah Benar Salah','Jumlah Isian','Jumlah Uraian','Data Soal JSON','Status Review','Direview Oleh','Waktu Review'];
 
 function setupGeneratorSoalAI() {
-  const ss = SpreadsheetApp.getActive();
-  let sh = ss.getSheetByName(SOAL_AI_CFG_.SHEET);
-  if (!sh) sh = ss.insertSheet(SOAL_AI_CFG_.SHEET);
-  if (sh.getLastRow() === 0) {
-    sh.appendRow([
-      'ID','Waktu','ID Pengguna','Nama Guru','Mata Pelajaran','Program',
-      'Kelas','Jenis Ujian','Judul','Jumlah PG','Jumlah Benar Salah',
-      'Jumlah Isian','Jumlah Uraian','Data Soal JSON'
-    ]);
-    sh.setFrozenRows(1);
-    sh.getRange(1,1,1,14).setFontWeight('bold')
-      .setBackground('#145c46').setFontColor('#ffffff');
+  const ss=SpreadsheetApp.getActive(); if(!ss) throw new Error('Spreadsheet database tidak ditemukan.');
+  let sh=ss.getSheetByName(SOAL_AI_CFG_.SHEET); if(!sh) sh=ss.insertSheet(SOAL_AI_CFG_.SHEET);
+  if(sh.getLastRow()===0) sh.appendRow(SOAL_AI_HEADERS_);
+  else {
+    const old=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0];
+    SOAL_AI_HEADERS_.forEach((h,i)=>{if(!old[i])sh.getRange(1,i+1).setValue(h);});
   }
-  return 'Sheet BANK_SOAL_AI siap. Data lama tidak dihapus.';
+  sh.setFrozenRows(1); sh.getRange(1,1,1,Math.max(sh.getLastColumn(),SOAL_AI_HEADERS_.length)).setFontWeight('bold').setBackground('#145c46').setFontColor('#ffffff');
+  return 'Sheet BANK_SOAL_AI siap. Data lama dipertahankan.';
 }
-
-function getGeneratorSoalData(token) {
-  const user = getPortalSession_(token);
-  _assertSoalTeacher_(user);
-  const sh = SpreadsheetApp.getActive().getSheetByName(SOAL_AI_CFG_.SHEET);
-  let rows = [];
-  if (sh && sh.getLastRow() > 1) {
-    const vals = sh.getDataRange().getValues();
-    rows = vals.slice(1).filter(r =>
-      String(r[2]) === String(user.id) || String(user.peran).toUpperCase() === 'ADMIN'
-    ).slice(-50).reverse().map(r => ({
-      id:String(r[0]),
-      waktu:r[1] instanceof Date
-        ? Utilities.formatDate(r[1], Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm')
-        : String(r[1]),
-      mapel:String(r[4]), program:String(r[5]), kelas:String(r[6]),
-      jenis:String(r[7]), judul:String(r[8])
-    }));
+function aiqGetData(token){
+  const user=getPortalSession_(token); _assertSoalTeacher_(user); const sh=_getSoalSheet_(); const rows=[];
+  if(sh.getLastRow()>1){const v=sh.getDataRange().getValues();v.slice(1).forEach(r=>{if(String(r[2])!==String(user.id)&&String(user.peran).toUpperCase()!=='ADMIN')return;rows.push({id:String(r[0]),waktu:r[1] instanceof Date?Utilities.formatDate(r[1],APP.timezone,'dd/MM/yyyy HH:mm'):String(r[1]),mapel:String(r[4]||''),program:String(r[5]||''),kelas:String(r[6]||''),jenis:String(r[7]||''),judul:String(r[8]||''),status:String(r[14]||'Belum Direview')});});}
+  return {user:{id:user.id,nama:user.nama||user.namaLengkap||'',peran:user.peran},saved:rows.slice(-100).reverse()};
+}
+function getGeneratorSoalData(token){return aiqGetData(token);}
+function aiqGenerate(token,payload){
+  const user=getPortalSession_(token);_assertSoalTeacher_(user);payload=payload||{};
+  const materi=String(payload.material||payload.materi||'').trim();if(materi.length<30)throw new Error('Materi minimal 30 karakter.');if(materi.length>SOAL_AI_CFG_.MAX_MATERI)throw new Error('Materi maksimal 24.000 karakter.');
+  const allowed=['PG','BS','ISIAN','URAIAN','MENJODOHKAN','MELENGKAPI','ANALISIS_ARAB','TERJEMAH'];
+  const types=Array.isArray(payload.types)?payload.types.map(x=>({type:String(x.type||'').toUpperCase(),count:_numSoal_(x.count)})).filter(x=>x.count>0):[];
+  if(!types.length||types.some(x=>!allowed.includes(x.type)))throw new Error('Jenis atau jumlah soal tidak valid.');
+  const total=types.reduce((n,x)=>n+x.count,0);if(total>SOAL_AI_CFG_.MAX_TOTAL)throw new Error('Jumlah soal maksimal 60 butir.');
+  const meta={mapel:String(payload.mapel||'').trim(),program:String(payload.program||'Wustho'),kelas:String(payload.kelas||'').trim(),ujian:String(payload.ujian||'Ujian Semester'),tingkat:String(payload.tingkat||'Sedang'),bahasa:String(payload.bahasa||'Indonesia dan Arab'),durasi:Math.max(10,Math.min(240,Number(payload.durasi)||90)),instruksi:String(payload.instruksi||'').trim()};
+  if(!meta.mapel||!meta.kelas)throw new Error('Mata pelajaran dan kelas wajib diisi.');
+  const arab=(materi.match(/[\u0600-\u06FF]/g)||[]).length/Math.max(1,materi.length);const complexArabic=arab>0.12||types.some(x=>['ANALISIS_ARAB','TERJEMAH'].includes(x.type));
+  const apiKey=PropertiesService.getScriptProperties().getProperty('GROQ_API_KEY');if(!apiKey)throw new Error('GROQ_API_KEY belum dipasang pada Script Properties.');
+  const props=PropertiesService.getScriptProperties();const model20=props.getProperty('GROQ_MODEL')||SOAL_AI_CFG_.MODEL_DEFAULT;const model120=props.getProperty('GROQ_MODEL_LARGE')||SOAL_AI_CFG_.MODEL_LARGE;
+  const schema='JSON object: {"judul":"...","petunjuk":"...","catatanAI":"...","soal":[{"nomor":1,"jenis":"PG|BS|ISIAN|URAIAN|MENJODOHKAN|MELENGKAPI|ANALISIS_ARAB|TERJEMAH","level":"C1-C6","indikator":"...","pertanyaan":"...","opsi":{"A":"...","B":"...","C":"...","D":"..."},"pasangan":[{"kiri":"...","kanan":"..."}],"jawaban":"...","pembahasan":"...","skor":1}]}';
+  const system=['Anda ahli penyusunan asesmen PKPPS Wustho, Ulya, dan Ula.','Buat soal hanya berdasarkan materi sumber; jangan mengarang fakta di luar materi.','Patuhi bahasa soal, kelas, program, kesulitan, jumlah dan tipe persis.','Pertahankan teks Arab, istilah nahwu-sharaf, harakat dan ejaan dengan cermat.','PG harus mempunyai tepat empat opsi A-D dan jawaban berupa huruf opsi. BS jawab Benar atau Salah.','MENJODOHKAN isi pasangan kiri-kanan. MELENGKAPI buat bagian rumpang yang jelas. ANALISIS_ARAB fokus analisis teks Arab (nahwu, sharaf, i’rab atau tarkib sesuai materi). TERJEMAH terjemahkan dua arah sesuai konteks materi.','Setiap soal memiliki jawaban acuan, indikator, level kognitif dan pembahasan singkat.','Kembalikan hanya JSON valid sesuai skema berikut: '+schema].join('\n');
+  const prompt=['IDENTITAS: '+JSON.stringify(meta),'DISTRIBUSI WAJIB: '+JSON.stringify(types),'TOTAL: '+total,'INSTRUKSI GURU: '+(meta.instruksi||'-'),'MATERI SUMBER:\n'+materi,'Buat tepat '+total+' soal. Nomor berurutan. Jangan mengurangi atau menambah butir.'].join('\n\n');
+  function callModel(model){const resp=UrlFetchApp.fetch('https://api.groq.com/openai/v1/chat/completions',{method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+apiKey},payload:JSON.stringify({model,messages:[{role:'system',content:system},{role:'user',content:prompt}],response_format:{type:'json_object'},temperature:0.25,max_completion_tokens:12000}),muteHttpExceptions:true});const status=resp.getResponseCode();let body;try{body=JSON.parse(resp.getContentText());}catch(e){throw new Error('Respons Groq tidak valid (HTTP '+status+').');}if(status<200||status>=300)throw new Error('Groq '+status+': '+String(body.error&&body.error.message||resp.getContentText()).slice(0,500));const content=body.choices&&body.choices[0]&&body.choices[0].message&&body.choices[0].message.content;if(!content)throw new Error('Model tidak menghasilkan isi soal.');let obj;try{obj=JSON.parse(content);}catch(e){throw new Error('Format JSON hasil AI tidak valid.');}return validateSoalAI_(obj,types,total);}
+  let result,used=model20,firstError='';
+  if(complexArabic){used=model120;result=callModel(model120);}else{try{result=callModel(model20);}catch(e){firstError=e.message;used=model120;try{result=callModel(model120);}catch(e2){throw new Error('Model 20B gagal: '+firstError+' | Model 120B juga gagal: '+e2.message);}}}
+  result.meta=meta;result.kisiKisi=result.kisiKisi||[];result.model=used;result.catatanAI=result.catatanAI|| (complexArabic?'Materi terdeteksi dominan/kompleks berbahasa Arab; diproses dengan model 120B.':(used===model120?'Model 120B digunakan sebagai eskalasi otomatis.':'Model 20B berhasil memproses materi.'));
+  return result;
+}
+function validateSoalAI_(obj,types,total){
+  if(!obj||!Array.isArray(obj.soal)||obj.soal.length!==total)throw new Error('Jumlah soal dari AI tidak sesuai permintaan.');
+  const expected={};types.forEach(x=>expected[x.type]=x.count);const actual={};
+  obj.soal.forEach((q,i)=>{q=q||{};q.jenis=String(q.jenis||'').toUpperCase();if(!expected[q.jenis])throw new Error('Tipe soal nomor '+(i+1)+' tidak sesuai distribusi.');actual[q.jenis]=(actual[q.jenis]||0)+1;q.nomor=i+1;q.pertanyaan=String(q.pertanyaan||'').trim();q.jawaban=String(q.jawaban||'').trim();q.pembahasan=String(q.pembahasan||'').trim();q.indikator=String(q.indikator||'').trim();q.level=String(q.level||'C2').toUpperCase();q.skor=Number(q.skor)||1;if(!q.pertanyaan||!q.jawaban)throw new Error('Pertanyaan/kunci nomor '+(i+1)+' kosong.');if(q.jenis==='PG'){q.opsi=q.opsi||{};['A','B','C','D'].forEach(k=>q.opsi[k]=String(q.opsi[k]||'').trim());if(['A','B','C','D'].some(k=>!q.opsi[k])||!['A','B','C','D'].includes(q.jawaban.toUpperCase()))throw new Error('Opsi/kunci PG nomor '+(i+1)+' tidak lengkap.');}else q.opsi={};if(q.jenis==='MENJODOHKAN'&&!Array.isArray(q.pasangan))q.pasangan=[];});
+  Object.keys(expected).forEach(k=>{if((actual[k]||0)!==expected[k])throw new Error('Komposisi '+k+' dari AI tidak sesuai.');});return obj;
+}
+function generateSoalAI(token,payload){return aiqGenerate(token,payload);}
+function aiqExtractText(token,file){
+  const user=getPortalSession_(token);_assertSoalTeacher_(user);file=file||{};const name=String(file.name||'materi').slice(0,150),mime=String(file.mimeType||'application/octet-stream'),data=String(file.dataBase64||'');if(!data)throw new Error('Data file kosong.');
+  const bytes=Utilities.base64Decode(data);if(bytes.length>SOAL_AI_CFG_.MAX_UPLOAD_BYTES)throw new Error('Ukuran file maksimal 5 MB.');
+  if(mime==='text/plain'||/\.txt$/i.test(name)){const txt=Utilities.newBlob(bytes).getDataAsString('UTF-8');return {text:txt.slice(0,24000),method:'Teks UTF-8',truncated:txt.length>24000};}
+  let tempId='';try{
+    const blob=Utilities.newBlob(bytes,mime,name);const resource={name:'TMP_OCR_'+Utilities.getUuid(),mimeType:'application/vnd.google-apps.document'};
+    const created=Drive.Files.create(resource,blob,{fields:'id,name'});tempId=created.id;
+    const doc=DocumentApp.openById(tempId);const txt=doc.getBody().getText()||'';if(!txt.trim())throw new Error('Tidak ada teks terbaca. Pastikan Drive API aktif dan file jelas.');
+    return {text:txt.slice(0,24000),method:(/image\//.test(mime)||mime==='application/pdf'?'Google Drive OCR (mohon review)':'Konversi Google Drive'),truncated:txt.length>24000};
+  }catch(e){throw new Error('Ekstraksi gagal: '+e.message+'. Pastikan Advanced Google Service Drive API aktif pada Apps Script dan Google Drive API di proyek Cloud.');}
+  finally{if(tempId){try{Drive.Files.update({trashed:true},tempId);}catch(e){try{DriveApp.getFileById(tempId).setTrashed(true);}catch(ignore){}}}}
+}
+function saveSoalAIBank(token,payload){return aiqSave(token,payload);}
+function aiqSave(token,payload){
+  const user=getPortalSession_(token);_assertSoalTeacher_(user);const result=payload&&payload.result;if(!result||!Array.isArray(result.soal)||!result.soal.length)throw new Error('Tidak ada soal untuk disimpan.');const sh=_getSoalSheet_();const id='SOAL-'+Utilities.getUuid().slice(0,8).toUpperCase();const json=JSON.stringify(result);if(json.length>45000)throw new Error('Paket soal terlalu besar untuk disimpan.');
+  const count=t=>result.soal.filter(q=>q.jenis===t).length;const row=[id,new Date(),String(user.id),String(user.nama||''),String(result.meta&&result.meta.mapel||''),String(result.meta&&result.meta.program||''),String(result.meta&&result.meta.kelas||''),String(result.meta&&result.meta.ujian||''),String(result.judul||''),count('PG'),count('BS'),count('ISIAN'),count('URAIAN'),json,'Belum Direview','',''];sh.appendRow(row);return {id,message:'Paket soal berhasil disimpan ke Bank Soal.'};
+}
+function aiqLoad(token,id){return getSavedSoalAI(token,id);}
+/** Memperbarui paket yang sudah tersimpan tanpa mengubah ID/pemilik/data paket lain. */
+function aiqUpdate(token,id,payload){
+  const user=getPortalSession_(token);_assertSoalTeacher_(user);
+  id=String(id||'').trim();if(!id)throw new Error('ID paket soal tidak valid.');
+  const result=payload&&payload.result;
+  if(!result||!Array.isArray(result.soal)||!result.soal.length)throw new Error('Tidak ada soal untuk diperbarui.');
+  const sh=_getSoalSheet_();if(sh.getLastRow()<2)throw new Error('Bank Soal masih kosong.');
+  const values=sh.getDataRange().getValues();let rowNumber=0;let oldRow=null;
+  for(let i=1;i<values.length;i++){
+    if(String(values[i][0])!==id)continue;
+    if(String(values[i][2])!==String(user.id)&&String(user.peran).toUpperCase()!=='ADMIN')throw new Error('Anda tidak berhak mengubah paket ini.');
+    rowNumber=i+1;oldRow=values[i];break;
   }
-  return {user:{id:user.id,nama:user.nama,peran:user.peran},saved:rows};
+  if(!rowNumber||!oldRow)throw new Error('Paket soal tidak ditemukan.');
+  const json=JSON.stringify(result);if(json.length>45000)throw new Error('Paket soal terlalu besar untuk disimpan.');
+  const count=t=>result.soal.filter(q=>String(q.jenis||'').toUpperCase()===t).length;
+  // Kolom E:N berisi metadata dan JSON; A:D (ID, waktu, pemilik, nama guru) tetap.
+  const meta=result.meta||{};
+  sh.getRange(rowNumber,5,1,10).setValues([[
+    String(meta.mapel||oldRow[4]||''),String(meta.program||oldRow[5]||''),
+    String(meta.kelas||oldRow[6]||''),String(meta.ujian||oldRow[7]||''),
+    String(result.judul||''),count('PG'),count('BS'),count('ISIAN'),count('URAIAN'),json
+  ]]);
+  // Paket yang diedit perlu ditinjau ulang.
+  sh.getRange(rowNumber,15,1,3).setValues([['Belum Direview','','']]);
+  return {ok:true,id:id,message:'Perubahan paket soal berhasil disimpan. Status review dikembalikan menjadi Belum Direview.'};
 }
-
-function generateSoalAI(token, payload) {
-  const user = getPortalSession_(token);
-  _assertSoalTeacher_(user);
-  payload = payload || {};
-  const mode = String(payload.mode || 'materi').toLowerCase() === 'kisi-kisi' ? 'kisi-kisi' : 'materi';
-  const materi = String(payload.materi || '').trim();
-  if (materi.length < 30) throw new Error('Materi terlalu singkat. Masukkan minimal 30 karakter.');
-  if (materi.length > SOAL_AI_CFG_.MAX_MATERI) throw new Error('Materi terlalu panjang. Maksimal 18.000 karakter.');
-
-  const counts = {
-    PG: _numSoal_(payload.pilihanGanda),
-    BS: _numSoal_(payload.benarSalah),
-    ISIAN: _numSoal_(payload.isian),
-    URAIAN: _numSoal_(payload.uraian)
-  };
-  const total = Object.keys(counts).reduce((n,k)=>n+counts[k],0);
-  if (!total || total > SOAL_AI_CFG_.MAX_TOTAL) throw new Error('Jumlah soal harus 1–60 butir.');
-
-  const kisiKisi = Array.isArray(payload.kisiKisi) ? payload.kisiKisi.map((x,i)=>({
-    indikator:String(x.indikator||'').trim(),
-    level:String(x.level||'C2').trim().toUpperCase(),
-    bentuk:String(x.bentuk||'PG').trim().toUpperCase(),
-    jumlah:_numSoal_(x.jumlah)
-  })).filter(x=>x.indikator && x.jumlah>0) : [];
-  if (mode === 'kisi-kisi') {
-    if (!kisiKisi.length) throw new Error('Isi minimal satu indikator pada kisi-kisi.');
-    const blueprintTotal = kisiKisi.reduce((n,x)=>n+x.jumlah,0);
-    if (blueprintTotal !== total) throw new Error('Jumlah butir pada kisi-kisi ('+blueprintTotal+') harus sama dengan total jumlah soal ('+total+').');
-    const allowedLevels=['C1','C2','C3','C4','C5','C6'];
-    const allowedTypes=['PG','BS','ISIAN','URAIAN'];
-    kisiKisi.forEach((x,i)=>{
-      if(!allowedLevels.includes(x.level)) throw new Error('Level kognitif baris '+(i+1)+' harus C1 sampai C6.');
-      if(!allowedTypes.includes(x.bentuk)) throw new Error('Bentuk soal baris '+(i+1)+' tidak valid.');
-    });
-    const byType={PG:0,BS:0,ISIAN:0,URAIAN:0};
-    kisiKisi.forEach(x=>byType[x.bentuk]+=x.jumlah);
-    if(Object.keys(counts).some(k=>counts[k]!==byType[k])) throw new Error('Jumlah per bentuk soal tidak sama dengan rekap jumlah soal. Sesuaikan kisi-kisi atau jumlah soal.');
+function getSavedSoalAI(token,id){const user=getPortalSession_(token);_assertSoalTeacher_(user);const sh=_getSoalSheet_();if(sh.getLastRow()<2)throw new Error('Bank Soal masih kosong.');const v=sh.getDataRange().getValues();const r=v.slice(1).find(x=>String(x[0])===String(id)&&(String(x[2])===String(user.id)||String(user.peran).toUpperCase()==='ADMIN'));if(!r)throw new Error('Paket soal tidak ditemukan atau bukan milik akun ini.');return JSON.parse(String(r[13]));}
+function aiqMarkReviewed(token,id){const user=getPortalSession_(token);_assertSoalTeacher_(user);const sh=_getSoalSheet_();if(sh.getLastRow()<2)throw new Error('Bank Soal kosong.');const v=sh.getDataRange().getValues();for(let i=1;i<v.length;i++){const r=v[i];if(String(r[0])!==String(id))continue;if(String(r[2])!==String(user.id)&&String(user.peran).toUpperCase()!=='ADMIN')throw new Error('Anda tidak berhak mengubah paket ini.');sh.getRange(i+1,15,1,3).setValues([['Sudah Direview',String(user.nama||user.namaLengkap||''),new Date()]]);return {ok:true,message:'Paket ditandai sudah direview.'};}throw new Error('Paket soal tidak ditemukan.');}
+function _assertSoalTeacher_(user){
+  const role=String(user&&user.peran||'').trim().toUpperCase();
+  // TU juga diberi akses karena petugas TU dapat merangkap sebagai guru.
+  if(!['GURU','ADMIN','TU'].includes(role)){
+    throw new Error('Generator Soal AI hanya dapat digunakan akun GURU, ADMIN, dan TU.');
   }
-
-  const apiKey = PropertiesService.getScriptProperties().getProperty('GROQ_API_KEY');
-  if (!apiKey) throw new Error('GROQ_API_KEY belum dipasang oleh administrator di Script Properties.');
-  const model = PropertiesService.getScriptProperties().getProperty('GROQ_MODEL') || SOAL_AI_CFG_.MODEL_DEFAULT;
-  const meta = {
-    mode:mode, mapel:String(payload.mapel||'').trim(), program:String(payload.program||'').trim(),
-    kelas:String(payload.kelas||'').trim(), ujian:String(payload.ujian||'Ujian Semester').trim(),
-    tingkat:String(payload.tingkat||'Sedang').trim(), bahasa:String(payload.bahasa||'Indonesia').trim(),
-    durasi:Number(payload.durasi||90), instruksi:String(payload.instruksi||'').trim(), kisiKisi:kisiKisi
-  };
-  if (!meta.mapel || !meta.kelas) throw new Error('Mata pelajaran dan kelas wajib diisi.');
-
-  const instructions = [
-    'Anda adalah penyusun asesmen pendidikan untuk PKPPS di Indonesia.',
-    'Buat soal akurat, jelas, sesuai materi sumber, kelas, bahasa, dan tingkat kesulitan.',
-    'Jangan mengarang fakta yang tidak didukung materi. Hindari detail di luar materi sumber.',
-    mode === 'materi'
-      ? 'MODE MATERI: susun kisi-kisi secara otomatis dari materi. Tentukan indikator terukur, level kognitif C1-C6, bentuk soal, dan jumlah butir. Pastikan total dan jumlah per bentuk persis sesuai permintaan.'
-      : 'MODE KISI-KISI: kisi-kisi dari guru adalah ketentuan wajib. Setiap soal harus sesuai indikator, level kognitif, bentuk, dan jumlah pada baris kisi-kisi. Jangan mengubah atau mengabaikan kisi-kisi.',
-    'Pilihan ganda wajib tepat 4 opsi A-D dan satu jawaban benar.',
-    'Benar-salah: jawaban hanya Benar atau Salah.',
-    'Isian dan uraian wajib memiliki jawaban acuan serta pedoman penskoran singkat.',
-    'Jangan menampilkan kunci jawaban pada teks soal siswa.',
-    'Kembalikan hanya JSON valid dengan struktur {"judul":string,"petunjuk":string,"kisiKisi":[{"indikator":string,"level":"C1-C6","bentuk":"PG|BS|ISIAN|URAIAN","jumlah":number}],"soal":[{"nomor":number,"jenis":"PG|BS|ISIAN|URAIAN","indikator":string,"level":"C1-C6","pertanyaan":string,"opsi":{"A":string,"B":string,"C":string,"D":string},"jawaban":string,"pembahasan":string,"skor":number}]}',
-    'Untuk jenis selain PG, opsi harus objek kosong. Jumlah soal per jenis wajib persis sesuai permintaan. Nomor berurutan dari 1.'
-  ].join('\n');
-
-  const input = [
-    'IDENTITAS UJIAN:', JSON.stringify(meta),
-    'JUMLAH SOAL PER JENIS:', JSON.stringify(counts),
-    'TOTAL BUTIR:', String(total),
-    'KISI-KISI YANG WAJIB DIIKUTI (MODE KISI-KISI):', mode==='kisi-kisi'?JSON.stringify(kisiKisi):'Buat otomatis berdasarkan materi.',
-    'CATATAN GURU:', meta.instruksi || '-',
-    'MATERI SUMBER:', materi,
-    'FORMAT: Kembalikan hanya JSON valid, tanpa markdown atau teks tambahan.',
-    'Buat soal dan kunci jawaban lengkap dengan pembahasan. Pastikan distribusi kisi-kisi dan soal konsisten.'
-  ].join('\n\n');
-
-  const response = UrlFetchApp.fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method:'post', contentType:'application/json', headers:{Authorization:'Bearer '+apiKey},
-    payload:JSON.stringify({model:model,messages:[{role:'system',content:instructions},{role:'user',content:input}],response_format:{type:'json_object'},temperature:0.3,max_completion_tokens:9000}),
-    muteHttpExceptions:true
-  });
-  const status=response.getResponseCode(), raw=response.getContentText();
-  let api; try{api=JSON.parse(raw);}catch(e){throw new Error('Respons API tidak dapat dibaca. HTTP '+status);}
-  if(status<200||status>=300){const msg=api&&api.error&&api.error.message?api.error.message:raw.slice(0,500);throw new Error('Groq API ('+status+'): '+msg);}
-  const outputText=api&&api.choices&&api.choices[0]&&api.choices[0].message?String(api.choices[0].message.content||''):'';
-  if(!outputText)throw new Error('Groq tidak mengembalikan teks keluaran.');
-  let result;try{result=JSON.parse(outputText);}catch(e){throw new Error('AI mengembalikan format soal yang tidak valid. Silakan buat ulang.');}
-  if(!result||!Array.isArray(result.soal)||result.soal.length!==total)throw new Error('Jumlah soal dari AI tidak sesuai. Silakan buat ulang.');
-
-  const actual={PG:0,BS:0,ISIAN:0,URAIAN:0};
-  result.soal.forEach((q,i)=>{
-    q.jenis=String(q.jenis||'').toUpperCase();
-    if(!Object.prototype.hasOwnProperty.call(actual,q.jenis))throw new Error('Jenis soal nomor '+(i+1)+' tidak valid.');
-    actual[q.jenis]++;q.nomor=i+1;q.pertanyaan=String(q.pertanyaan||'').trim();q.jawaban=String(q.jawaban||'').trim();q.pembahasan=String(q.pembahasan||'').trim();q.indikator=String(q.indikator||'').trim();q.level=String(q.level||'').toUpperCase();q.skor=Number(q.skor||1);
-    if(!q.pertanyaan||!q.jawaban)throw new Error('Soal atau kunci nomor '+(i+1)+' kosong.');
-    if(q.jenis==='PG'){q.opsi=q.opsi||{};['A','B','C','D'].forEach(k=>q.opsi[k]=String(q.opsi[k]||'').trim());if(['A','B','C','D'].some(k=>!q.opsi[k]))throw new Error('Opsi nomor '+(i+1)+' belum lengkap.');if(!['A','B','C','D'].includes(q.jawaban.toUpperCase()))throw new Error('Kunci pilihan ganda nomor '+(i+1)+' harus A, B, C, atau D.');}else{q.opsi={};}
-  });
-  if(Object.keys(counts).some(k=>actual[k]!==counts[k]))throw new Error('Komposisi jenis soal dari AI belum sesuai permintaan. Silakan buat ulang.');
-  let finalBlueprint=Array.isArray(result.kisiKisi)?result.kisiKisi:kisiKisi;
-  if(mode==='materi'&&!finalBlueprint.length)throw new Error('AI belum menghasilkan kisi-kisi otomatis. Silakan buat ulang.');
-  return {meta:meta,judul:String(result.judul||meta.ujian+' - '+meta.mapel),petunjuk:String(result.petunjuk||'Bacalah setiap soal dengan teliti.'),kisiKisi:finalBlueprint,soal:result.soal,model:model};
 }
-
-function saveSoalAIBank(token, payload) {
-  const user = getPortalSession_(token);
-  _assertSoalTeacher_(user);
-  payload = payload || {};
-  const soal = payload.result;
-  if (!soal || !Array.isArray(soal.soal) || !soal.soal.length) throw new Error('Tidak ada soal untuk disimpan.');
-  const meta = soal.meta || {};
-  const sh = _getSoalSheet_();
-  const id = 'SOAL-'+Utilities.getUuid().slice(0,8).toUpperCase();
-  const json = JSON.stringify(soal);
-  if (json.length > 45000) throw new Error('Dokumen soal terlalu besar untuk disimpan. Kurangi jumlah soal atau ringkas pembahasan.');
-  sh.appendRow([
-    id,new Date(),String(user.id),String(user.nama),String(meta.mapel||''),
-    String(meta.program||''),String(meta.kelas||''),String(meta.ujian||''),
-    String(soal.judul||''),soal.soal.filter(x=>x.jenis==='PG').length,
-    soal.soal.filter(x=>x.jenis==='BS').length,
-    soal.soal.filter(x=>x.jenis==='ISIAN').length,
-    soal.soal.filter(x=>x.jenis==='URAIAN').length,
-    json
-  ]);
-  return {id:id,message:'Soal berhasil disimpan ke Bank Soal.'};
-}
-
-function getSavedSoalAI(token, id) {
-  const user = getPortalSession_(token);
-  _assertSoalTeacher_(user);
-  const sh = _getSoalSheet_();
-  if (sh.getLastRow() < 2) throw new Error('Bank Soal masih kosong.');
-  const vals = sh.getDataRange().getValues();
-  const row = vals.slice(1).find(r=>String(r[0])===String(id) &&
-    (String(r[2])===String(user.id) || String(user.peran).toUpperCase()==='ADMIN'));
-  if (!row) throw new Error('Soal tidak ditemukan atau bukan milik akun ini.');
-  return JSON.parse(String(row[13]));
-}
-
-function _assertSoalTeacher_(user) {
-  const role = String(user && user.peran || '').toUpperCase();
-  if (!['GURU','ADMIN'].includes(role)) throw new Error('Modul Generator Soal hanya untuk guru dan admin.');
-}
-function _numSoal_(v) {
-  const n = Number(v || 0);
-  if (!Number.isInteger(n) || n < 0 || n > 60) throw new Error('Jumlah soal harus bilangan bulat 0–60.');
-  return n;
-}
-function _getSoalSheet_() {
-  let sh = SpreadsheetApp.getActive().getSheetByName(SOAL_AI_CFG_.SHEET);
-  if (!sh) {
-    setupGeneratorSoalAI();
-    sh = SpreadsheetApp.getActive().getSheetByName(SOAL_AI_CFG_.SHEET);
-  }
-  return sh;
-}
-
+function _numSoal_(v){const n=Number(v||0);if(!Number.isInteger(n)||n<0||n>60)throw new Error('Jumlah soal harus bilangan bulat 0–60.');return n;}
+function _getSoalSheet_(){let sh=SpreadsheetApp.getActive().getSheetByName(SOAL_AI_CFG_.SHEET);if(!sh){setupGeneratorSoalAI();sh=SpreadsheetApp.getActive().getSheetByName(SOAL_AI_CFG_.SHEET);}else if(sh.getLastColumn()<SOAL_AI_HEADERS_.length){SOAL_AI_HEADERS_.forEach((h,i)=>{if(!sh.getRange(1,i+1).getValue())sh.getRange(1,i+1).setValue(h);});}return sh;}
 
 
 /* ===== MODUL ABSENSI SANTRI V1.0 =====
@@ -2569,7 +2472,6 @@ function doPost(e) {
     'getSavedSoalAI',
     'getTahfidzPortalData',
     'getTeacherKbmData',
-    'getVideoStudioIdentity',
     'getWeeklyReport',
     'installDailyWhatsAppDraftTrigger',
     'koreksiAbsensiAdminPortal',
@@ -2792,23 +2694,11 @@ function savePortalSettings(token,settings){
   const v=sh.getDataRange().getDisplayValues(),map={};v.slice(1).forEach((r,i)=>{if(r[0])map[String(r[0]).trim()]=i+2;});settings=settings||{};
   allowed.forEach(k=>{if(settings[k]===undefined)return;const row=map[k]||sh.getLastRow()+1;if(!map[k])sh.getRange(row,1).setValue(k);sh.getRange(row,2).setValue(String(settings[k]||''));});return {ok:true,message:'Pengaturan lembaga berhasil disimpan.'};
 }
+function testDriveAPI() {
+  const result = Drive.Files.list({
+    pageSize: 5,
+    fields: "files(id,name,mimeType)"
+  });
 
-
-/* ===== AI VIDEO STUDIO: identity bridge =====
- * Dipanggil oleh backend video untuk memvalidasi sesi Portal yang sudah ada.
- * Tidak membuat sistem login baru dan tidak mengirim PIN/hash ke layanan lain.
- */
-function getVideoStudioIdentity(token) {
-  const user = getPortalSession_(token);
-  const role = String(user.peran || '').trim().toUpperCase();
-  if (!['ADMIN', 'TU', 'GURU'].includes(role)) {
-    throw new Error('Akses AI Video Studio hanya tersedia untuk ADMIN, TU, dan GURU.');
-  }
-  return {
-    id: String(user.id || user.username || ''),
-    username: String(user.username || ''),
-    name: String(user.nama || ''),
-    role: role,
-    organizationId: 'pkpps-hidayatullah-karimun'
-  };
+  Logger.log(JSON.stringify(result.files));
 }
