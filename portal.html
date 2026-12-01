@@ -1093,25 +1093,35 @@ function jsq(v){return String(v??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
 
 async function createUser(){if(!DATA||DATA.user.peran!=='ADMIN'){document.getElementById('userMsg').textContent='Akses ditolak. Hanya ADMIN yang dapat membuat akun.';return}const d={nama:document.getElementById('newName').value,username:document.getElementById('newUsername').value,pin:document.getElementById('newPin').value,peran:document.getElementById('newRole').value,kodeGuru:document.getElementById('newKode').value};try{document.getElementById('userMsg').textContent=await call('createPortalUser',TOKEN,d);['newName','newUsername','newPin','newKode'].forEach(id=>document.getElementById(id).value='');await loadUsers()}catch(e){document.getElementById('userMsg').textContent=e.message}}
 function openGeneratorSoalAI(){
- // Arahkan langsung ke Web App Apps Script, bukan ke /generator.html pada domain Vercel.
- const win = window.open('about:blank', '_blank');
- if (!win) {
-   alert('Izinkan pop-up untuk membuka Generator Soal AI.');
-   return;
- }
- win.document.write('<!doctype html><title>Memuat Generator Soal AI...</title><p style="font-family:Arial;padding:24px">Menghubungkan ke Generator Soal AI...</p>');
- call('getPortalWebAppUrl').then(function(baseUrl){
-   if (!baseUrl) {
-     win.close();
-     alert('URL Web App Apps Script tidak ditemukan.');
-     return;
-   }
-   const target = baseUrl + '?page=generator&token=' + encodeURIComponent(TOKEN);
-   win.location.replace(target);
- }).catch(function(err){
-   win.close();
-   alert('Gagal membuka Generator Soal AI: ' + (err && err.message ? err.message : err));
- });
+  const role=String(DATA&&DATA.user&&DATA.user.peran||'').trim().toUpperCase();
+  if(!['ADMIN','TU','GURU'].includes(role)){
+    alert('Akses Generator Soal AI hanya untuk ADMIN, TU, dan GURU.');
+    return;
+  }
+
+  // Tampilkan Generator V16 di area konten portal tanpa membuka tab baru.
+  showModule('Generator Soal AI');
+  const cards=document.getElementById('cards');
+  const generatorUrl='https://portal-depan-pkpps-hidayatullah-5ita-awfem663r-devmdiq-team.vercel.app/';
+
+  cards.innerHTML=`
+    <section class="card" style="grid-column:1/-1;padding:0;overflow:hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)">
+        <div>
+          <h3 style="margin:0">✦ Generator Soal AI</h3>
+          <small class="muted">PKPPS Hidayatullah Karimun · V16</small>
+        </div>
+        <button class="btnlight" type="button" onclick="window.open('${generatorUrl}','_blank','noopener')">Buka tab baru ↗</button>
+      </div>
+      <iframe
+        title="Generator Soal AI V16"
+        src="${generatorUrl}"
+        loading="lazy"
+        referrerpolicy="strict-origin-when-cross-origin"
+        allow="clipboard-write"
+        style="display:block;width:100%;height:calc(100vh - 210px);min-height:760px;border:0;background:#fff"
+      ></iframe>
+    </section>`;
 }
 
 /* ===== MODUL TAHFIDZ PORTAL V1.0 ===== */
