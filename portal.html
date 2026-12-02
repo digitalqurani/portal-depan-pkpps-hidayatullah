@@ -183,7 +183,7 @@ function render(){
  document.getElementById('who').textContent=u.username;
  document.getElementById('nav').innerHTML=DATA.menus.filter(m=>!(role==='GURU'&&['rapor wali kelas','nilai & rapor'].includes(String(m).toLowerCase()))).map(m=>`<button onclick="showModule('${m.replace(/'/g,"\'") }')">${m}</button>`).join('');
  if(['ADMIN','TU','GURU'].includes(role)){
-  document.getElementById('nav').innerHTML += '<a href="https://portal-depan-pkpps-hidayatullah-5ita-awfem663r-devmdiq-team.vercel.app/" target="_blank" rel="noopener noreferrer" style="display:block;width:100%;text-align:left;margin:5px 0;padding:11px 15px;background:#edf5f0;color:#245344;border-radius:8px;text-decoration:none;font-weight:bold">✦ Generator Soal AI</a>';
+  document.getElementById('nav').innerHTML += '<a href="https://portal-depan-pkpps-hidayatullah-5ita-awfem663r-devmdiq-team.vercel.app/generator.html" target="_blank" rel="noopener noreferrer" style="display:block;width:100%;text-align:left;margin:5px 0;padding:11px 15px;background:#edf5f0;color:#245344;border-radius:8px;text-decoration:none;font-weight:bold">✦ Generator Soal AI</a>';
  }
  if(role==='ADMIN'){
   const menuNames=(DATA.menus||[]).map(x=>String(x).trim().toLowerCase());
@@ -1092,6 +1092,7 @@ function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;',
 function jsq(v){return String(v??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
 
 async function createUser(){if(!DATA||DATA.user.peran!=='ADMIN'){document.getElementById('userMsg').textContent='Akses ditolak. Hanya ADMIN yang dapat membuat akun.';return}const d={nama:document.getElementById('newName').value,username:document.getElementById('newUsername').value,pin:document.getElementById('newPin').value,peran:document.getElementById('newRole').value,kodeGuru:document.getElementById('newKode').value};try{document.getElementById('userMsg').textContent=await call('createPortalUser',TOKEN,d);['newName','newUsername','newPin','newKode'].forEach(id=>document.getElementById(id).value='');await loadUsers()}catch(e){document.getElementById('userMsg').textContent=e.message}}
+
 /* ===== MODUL TAHFIDZ PORTAL V1.0 ===== */
 let TAHFIDZ_CACHE=[];
 async function loadTahfidzModule(){
