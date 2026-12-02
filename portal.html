@@ -183,7 +183,7 @@ function render(){
  document.getElementById('who').textContent=u.username;
  document.getElementById('nav').innerHTML=DATA.menus.filter(m=>!(role==='GURU'&&['rapor wali kelas','nilai & rapor'].includes(String(m).toLowerCase()))).map(m=>`<button onclick="showModule('${m.replace(/'/g,"\'") }')">${m}</button>`).join('');
  if(['ADMIN','TU','GURU'].includes(role)){
-  document.getElementById('nav').innerHTML += '<button onclick=\"openGeneratorSoalAI()\">✦ Generator Soal AI</button>';
+  document.getElementById('nav').innerHTML += '<a href="https://portal-depan-pkpps-hidayatullah-5ita-awfem663r-devmdiq-team.vercel.app/" target="_blank" rel="noopener noreferrer" style="display:block;width:100%;text-align:left;margin:5px 0;padding:11px 15px;background:#edf5f0;color:#245344;border-radius:8px;text-decoration:none;font-weight:bold">✦ Generator Soal AI</a>';
  }
  if(role==='ADMIN'){
   const menuNames=(DATA.menus||[]).map(x=>String(x).trim().toLowerCase());
@@ -1092,38 +1092,6 @@ function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;',
 function jsq(v){return String(v??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
 
 async function createUser(){if(!DATA||DATA.user.peran!=='ADMIN'){document.getElementById('userMsg').textContent='Akses ditolak. Hanya ADMIN yang dapat membuat akun.';return}const d={nama:document.getElementById('newName').value,username:document.getElementById('newUsername').value,pin:document.getElementById('newPin').value,peran:document.getElementById('newRole').value,kodeGuru:document.getElementById('newKode').value};try{document.getElementById('userMsg').textContent=await call('createPortalUser',TOKEN,d);['newName','newUsername','newPin','newKode'].forEach(id=>document.getElementById(id).value='');await loadUsers()}catch(e){document.getElementById('userMsg').textContent=e.message}}
-function openGeneratorSoalAI(){
-  const role=String(DATA&&DATA.user&&DATA.user.peran||'').trim().toUpperCase();
-  if(!['ADMIN','TU','GURU'].includes(role)){
-    alert('Akses Generator Soal AI hanya untuk ADMIN, TU, dan GURU.');
-    return;
-  }
-
-  // Tampilkan Generator V16 di area konten portal tanpa membuka tab baru.
-  showModule('Generator Soal AI');
-  const cards=document.getElementById('cards');
-  const generatorUrl='https://portal-depan-pkpps-hidayatullah-5ita-awfem663r-devmdiq-team.vercel.app/';
-
-  cards.innerHTML=`
-    <section class="card" style="grid-column:1/-1;padding:0;overflow:hidden">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)">
-        <div>
-          <h3 style="margin:0">✦ Generator Soal AI</h3>
-          <small class="muted">PKPPS Hidayatullah Karimun · V16</small>
-        </div>
-        <button class="btnlight" type="button" onclick="window.open('${generatorUrl}','_blank','noopener')">Buka tab baru ↗</button>
-      </div>
-      <iframe
-        title="Generator Soal AI V16"
-        src="${generatorUrl}"
-        loading="lazy"
-        referrerpolicy="strict-origin-when-cross-origin"
-        allow="clipboard-write"
-        style="display:block;width:100%;height:calc(100vh - 210px);min-height:760px;border:0;background:#fff"
-      ></iframe>
-    </section>`;
-}
-
 /* ===== MODUL TAHFIDZ PORTAL V1.0 ===== */
 let TAHFIDZ_CACHE=[];
 async function loadTahfidzModule(){
