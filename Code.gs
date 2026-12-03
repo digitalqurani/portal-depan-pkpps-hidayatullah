@@ -44,7 +44,12 @@ function doGet(e) {
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
       .addMetaTag('viewport', 'width=device-width, initial-scale=1');
   }
-  const page = requested === 'portal' ? 'Portal' : (requested === 'ppdb' ? 'PPDBPublic' : 'Index');
+  // Portal Terpadu menjadi halaman utama. Login Absensi KBM lama
+  // tidak lagi dibuka otomatis saat URL Web App diakses tanpa parameter.
+  // Halaman Absensi hanya dapat dibuka secara eksplisit melalui ?page=absensi.
+  let page = 'Portal';
+  if (requested === 'absensi') page = 'Index';
+  else if (requested === 'ppdb') page = 'PPDBPublic';
   return HtmlService.createHtmlOutputFromFile(page)
     .setTitle(page === 'Portal' ? 'Portal Terpadu PKPPS Hidayatullah Karimun' : page === 'PPDBPublic' ? 'Pendaftaran Santri Baru 2027/2028' : APP.name)
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
@@ -1916,7 +1921,7 @@ function addPortalClass(token, data) {
 
 
 /* ===== MODUL NILAI & RAPOR ===== */
-const GRADE_HEADERS_ = ['ID Nilai','Tanggal Input','NIS','Nama Santri','Kelas','ID Mapel','Nama Mapel','Kode Guru','Nama Guru','Semester','Tahun Pelajaran','PH','PTS','PAS','Nilai Akhir','Catatan'];
+const GRADE_HEADERS_ = ['ID Nilai','Tanggal Input','NIS','Nama Santri','Kelas','ID Mapel','Nama Mapel','Kode Guru','Nama Guru','Semester','Tahun Pelajaran','PH','PTS','PAS','Nilai Akhir','Catatan','Nilai Syafahi'];
 const GRADE_DETAIL_HEADERS_ = ['ID Detail','NIS','Nama Santri','Kelas','ID Mapel','Nama Mapel','Semester','Tahun Pelajaran','Urutan','Nilai Tugas','Diperbarui Oleh','Diperbarui Pada'];
 function gradeDetailSheet_(){const ss=SpreadsheetApp.getActive();let sh=ss.getSheetByName('NILAI_HARIAN');if(!sh){sh=ss.insertSheet('NILAI_HARIAN');sh.appendRow(GRADE_DETAIL_HEADERS_);sh.setFrozenRows(1);sh.getRange(1,1,1,GRADE_DETAIL_HEADERS_.length).setFontWeight('bold').setBackground('#173b63').setFontColor('#fff');}return sh;}
 function gradeWeightedFinal_(t,pts,pas){if(t===null||pts===null||pas===null)return '';return Math.round((t*.30+pts*.30+pas*.40)*100)/100;}
@@ -1928,6 +1933,13 @@ function gradeSession_(token){
 function gradeSheet_(){
   const ss=SpreadsheetApp.getActive(); let sh=ss.getSheetByName('NILAI');
   if(!sh){sh=ss.insertSheet('NILAI'); sh.appendRow(GRADE_HEADERS_); sh.setFrozenRows(1); sh.getRange(1,1,1,GRADE_HEADERS_.length).setFontWeight('bold').setBackground('#173b63').setFontColor('#ffffff');}
+  else {
+    const lastCol=Math.max(1,sh.getLastColumn());
+    const headers=sh.getRange(1,1,1,lastCol).getDisplayValues()[0].map(x=>String(x||'').trim());
+    if(!headers.includes('Nilai Syafahi')){
+      sh.getRange(1,lastCol+1).setValue('Nilai Syafahi').setFontWeight('bold').setBackground('#173b63').setFontColor('#ffffff');
+    }
+  }
   return sh;
 }
 function gradeFindCol_(headers, names){for(const n of names){const i=headers.indexOf(n);if(i>=0)return i;}return -1;}
@@ -2002,17 +2014,23 @@ function getGradeSetup(token){
 function getGradeRoster(token, kelas, idMapel, semester){
   const u=gradeSession_(token), setup=getGradeSetup(token); kelas=String(kelas||''); idMapel=String(idMapel||''); semester=String(semester||'1');
   const c=setup.classes.find(x=>x.nama===kelas||x.id===kelas); if(!c)throw new Error('Kelas tidak ditemukan atau bukan wewenang akun ini.');
-  if(u.peran==='GURU'&&!setup.assignments.some(a=>(a.kelas===c.nama||a.kelas===c.id)&&a.idMapel===idMapel))throw new Error('Anda tidak ditugaskan mengajar mapel ini di kelas tersebut.');
+  // Guru boleh memilih seluruh mapel pada master MAPEL saat input nilai.
+  // Kelas tetap mengikuti kelas yang dapat diakses oleh akun.
   const a=setup.assignments.find(x=>(x.kelas===c.nama||x.kelas===c.id)&&x.idMapel===idMapel);
   const subject=setup.subjects.find(x=>x.id===idMapel);
-  if(!subject&&!a)throw new Error('Mata pelajaran tidak ditemukan pada penugasan kelas.');
-  const students=setup.students.filter(s=>s.kelas===c.nama||s.kelas===c.id);
-  const grades=readObjects_('NILAI').filter(x=>String(x['Kelas'])===c.nama&&String(x['ID Mapel'])===idMapel&&String(x['Semester'])===semester&&String(x['Tahun Pelajaran']||APP.year)===APP.year);
+  if(!subject)throw new Error('Mata pelajaran tidak ditemukan pada master MAPEL.');
+  const students=setup.students.filter(s=>gradeClassKey_(s.kelas)===gradeClassKey_(c.nama)||gradeClassKey_(s.kelas)===gradeClassKey_(c.id));
+  gradeSheet_();
+  const grades=readObjects_('NILAI').filter(x=>(gradeClassKey_(x['Kelas'])===gradeClassKey_(c.nama)||gradeClassKey_(x['Kelas'])===gradeClassKey_(c.id))&&String(x['ID Mapel'])===idMapel&&String(x['Semester'])===semester&&String(x['Tahun Pelajaran']||APP.year)===APP.year);
   const byNis={}; grades.forEach(g=>byNis[String(g['NIS'])]=g);
   const detailSh=gradeDetailSheet_(), detailRows=detailSh.getDataRange().getValues(), dh=detailRows[0].map(String);
   const dcol=n=>dh.indexOf(n), dailyByNis={};
-  detailRows.slice(1).forEach(r=>{if(String(r[dcol('Kelas')])===c.nama&&String(r[dcol('ID Mapel')])===idMapel&&String(r[dcol('Semester')])===semester&&String(r[dcol('Tahun Pelajaran')])===APP.year){const key=String(r[dcol('NIS')]);(dailyByNis[key]||(dailyByNis[key]=[])).push({urut:Number(r[dcol('Urutan')])||1,nilai:r[dcol('Nilai Tugas')]});}});
-  return {kelas:c.nama,subject:subject||{id:idMapel,nama:a.namaMapel},teacher:a||{kode:u.kode,namaGuru:u.nama},students:students.map(s=>{const g=byNis[s.nis]||{};let daily=(dailyByNis[s.nis]||[]).sort((x,y)=>x.urut-y.urut).map(x=>x.nilai);if(!daily.length&&g['PH']!==''&&g['PH']!==undefined)daily=[g['PH']];return {...s,ph:g['PH']??'',tugasList:daily.join(', '),tugasRata:daily.length?Math.round(daily.reduce((z,n)=>z+Number(n),0)/daily.length*100)/100:'',pts:g['PTS']??'',pas:g['PAS']??'',nilaiAkhir:g['Nilai Akhir']??'',catatan:g['Catatan']??''};})};
+  detailRows.slice(1).forEach(r=>{if((gradeClassKey_(r[dcol('Kelas')])===gradeClassKey_(c.nama)||gradeClassKey_(r[dcol('Kelas')])===gradeClassKey_(c.id))&&String(r[dcol('ID Mapel')])===idMapel&&String(r[dcol('Semester')])===semester&&String(r[dcol('Tahun Pelajaran')])===APP.year){const key=String(r[dcol('NIS')]);(dailyByNis[key]||(dailyByNis[key]=[])).push({urut:Number(r[dcol('Urutan')])||1,nilai:r[dcol('Nilai Tugas')]});}});
+  return {kelas:c.nama,subject:subject||{id:idMapel,nama:a.namaMapel},teacher:a||{kode:u.kode,namaGuru:u.nama},students:students.map(s=>{const g=byNis[s.nis]||{};let daily=(dailyByNis[s.nis]||[]).sort((x,y)=>x.urut-y.urut).map(x=>x.nilai);if(!daily.length&&g['PH']!==''&&g['PH']!==undefined)daily=[g['PH']];return {...s,ph:g['PH']??'',tugasList:daily.join(', '),tugasRata:daily.length?Math.round(daily.reduce((z,n)=>z+Number(n),0)/daily.length*100)/100:'',pts:g['PTS']??'',pas:g['PAS']??'',nilaiAkhir:g['Nilai Akhir']??'',syafahi:g['Nilai Syafahi']??'',catatan:g['Catatan']??''};})};
+}
+function gradeIsSyafahiSubject_(name){
+  const n=String(name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'');
+  return ['bahasaarab','bahasainggris','fathulqorib','fathulqarib','taalimutaallim','talimmutaallim','tahfidzulquran','tahfidz','tahfizulquran','tahfiz'].includes(n);
 }
 function saveGradeBatch(token, payload){
   const u=gradeSession_(token); payload=payload||{};
@@ -2027,7 +2045,9 @@ function saveGradeBatch(token, payload){
     const dailyRaw=String(item.tugas||'').trim();
     const daily=dailyRaw?dailyRaw.split(/[,;\n]+/).map(x=>Number(String(x).trim())).filter(x=>String(x).trim()!==''):[];
     const pts=item.pts===''||item.pts===null||item.pts===undefined?null:Number(item.pts), pas=item.pas===''||item.pas===null||item.pas===undefined?null:Number(item.pas);
-    if(daily.some(n=>!Number.isFinite(n)||n<0||n>100)||[pts,pas].some(n=>n!==null&&(!Number.isFinite(n)||n<0||n>100)))throw new Error('Nilai harus berupa angka 0 sampai 100. Pisahkan nilai tugas dengan koma.');
+    const syafahi=item.syafahi===''||item.syafahi===null||item.syafahi===undefined?null:Number(item.syafahi);
+    if(syafahi!==null&&!gradeIsSyafahiSubject_(roster.subject.nama))throw new Error('Nilai Syafahi hanya untuk Bahasa Arab, Bahasa Inggris, Fathul Qorib, Ta’lim Muta’allim, dan Tahfidzul Qur’an.');
+    if(daily.some(n=>!Number.isFinite(n)||n<0||n>100)||[pts,pas,syafahi].some(n=>n!==null&&(!Number.isFinite(n)||n<0||n>100)))throw new Error('Nilai harus berupa angka 0 sampai 100. Pisahkan nilai tugas dengan koma.');
     const tugas=daily.length?Math.round(daily.reduce((a,b)=>a+b,0)/daily.length*100)/100:'';
     const final=gradeWeightedFinal_(daily.length?tugas:null,pts,pas);
     // Simpan rincian nilai harian sebagai satu baris per tugas, tanpa menghapus data santri/mapel lain.
@@ -2035,10 +2055,10 @@ function saveGradeBatch(token, payload){
     for(let j=dvals.length-1;j>=1;j--){const r=dvals[j];if(String(r[dc('NIS')])===String(student.nis)&&String(r[dc('Kelas')])===roster.kelas&&String(r[dc('ID Mapel')])===idMapel&&String(r[dc('Semester')])===semester&&String(r[dc('Tahun Pelajaran')])===APP.year)detailSh.deleteRow(j+1);}
     if(daily.length){const rows=daily.map((n,i)=>[Utilities.getUuid(),student.nis,student.nama,roster.kelas,idMapel,roster.subject.nama,semester,APP.year,i+1,n,u.nama,new Date()]);detailSh.getRange(detailSh.getLastRow()+1,1,rows.length,GRADE_DETAIL_HEADERS_.length).setValues(rows);}
     const existing=vals.findIndex((r,i)=>i>0&&String(r[idx('NIS')])===String(student.nis)&&String(r[idx('Kelas')])===roster.kelas&&String(r[idx('ID Mapel')])===idMapel&&String(r[idx('Semester')])===semester&&String(r[idx('Tahun Pelajaran')])===APP.year);
-    const obj={'ID Nilai':existing>0?vals[existing][idx('ID Nilai')]:Utilities.getUuid(),'Tanggal Input':new Date(),'NIS':student.nis,'Nama Santri':student.nama,'Kelas':roster.kelas,'ID Mapel':idMapel,'Nama Mapel':roster.subject.nama,'Kode Guru':u.kode,'Nama Guru':u.nama,'Semester':semester,'Tahun Pelajaran':APP.year,'PH':tugas,'PTS':pts??'','PAS':pas??'','Nilai Akhir':final,'Catatan':String(item.catatan||'')};
+    const obj={'ID Nilai':existing>0?vals[existing][idx('ID Nilai')]:Utilities.getUuid(),'Tanggal Input':new Date(),'NIS':student.nis,'Nama Santri':student.nama,'Kelas':roster.kelas,'ID Mapel':idMapel,'Nama Mapel':roster.subject.nama,'Kode Guru':u.kode,'Nama Guru':u.nama,'Semester':semester,'Tahun Pelajaran':APP.year,'PH':tugas,'PTS':pts??'','PAS':pas??'','Nilai Akhir':final,'Catatan':String(item.catatan||''),'Nilai Syafahi':syafahi??''};
     const row=headers.map(h=>obj[h]!==undefined?obj[h]:''); if(existing>0)sh.getRange(existing+1,1,1,row.length).setValues([row]);else sh.appendRow(row); saved++;
   });
-  return {success:true,saved,message:saved+' nilai berhasil disimpan. Nilai akhir memakai bobot Tugas 30%, PTS 30%, PAS 40%; nilai akhir kosong jika ada komponen belum lengkap.'};
+  return {success:true,saved,message:saved+' nilai berhasil disimpan. Nilai Syafahi disimpan terpisah dan tidak mengubah rumus nilai akhir Tugas 30%, PTS 30%, PAS 40%.'};
 }
 function getReportData(token, kelas, semester){
   const u=gradeSession_(token);
@@ -2047,10 +2067,12 @@ function getReportData(token, kelas, semester){
   const c=setup.classes.find(x=>x.nama===kelas||x.id===kelas); if(!c)throw new Error('Kelas tidak ditemukan atau bukan wewenang akun ini.');
   const students=setup.students.filter(s=>s.kelas===c.nama||s.kelas===c.id);
   const assignments=setup.assignments.filter(a=>a.kelas===c.nama||a.kelas===c.id);
+  gradeSheet_();
   const grades=readObjects_('NILAI').filter(g=>String(g['Kelas'])===c.nama&&String(g['Semester'])===semester&&String(g['Tahun Pelajaran']||APP.year)===APP.year);
   const subjects=[...new Map(assignments.map(a=>{const m=setup.subjects.find(z=>z.id===a.idMapel)||{};return [a.idMapel,{id:a.idMapel,nama:m.nama||a.namaMapel||'',arab:m.arab||''}]})).values()];
+  setup.subjects.filter(m=>gradeIsSyafahiSubject_(m.nama)).forEach(m=>{if(!subjects.some(x=>x.id===m.id))subjects.push({id:m.id,nama:m.nama,arab:m.arab||''});});
   const out=students.map(s=>{
-    const sub=subjects.map(m=>{const g=grades.find(x=>String(x['NIS'])===String(s.nis)&&String(x['ID Mapel'])===m.id);const t=g?g['PH']:'';const p=g?g['PTS']:'';const a=g?g['PAS']:'';const weighted=(t!==''&&p!==''&&a!=='')?gradeWeightedFinal_(Number(t),Number(p),Number(a)):'';return {id:m.id,nama:m.nama,arab:m.arab,ph:t,pts:p,pas:a,akhir:weighted ,catatan:g?g['Catatan']||'':''};});
+    const sub=subjects.map(m=>{const g=grades.find(x=>String(x['NIS'])===String(s.nis)&&String(x['ID Mapel'])===m.id);const t=g?g['PH']:'';const p=g?g['PTS']:'';const a=g?g['PAS']:'';const weighted=(t!==''&&p!==''&&a!=='')?gradeWeightedFinal_(Number(t),Number(p),Number(a)):'';return {id:m.id,nama:m.nama,arab:m.arab,ph:t,pts:p,pas:a,syafahi:g?(g['Nilai Syafahi']??''):'',akhir:weighted ,catatan:g?g['Catatan']||'':''};});
     // Hanya mata pelajaran dengan nilai akhir yang benar-benar terisi dihitung.
     // Hindari Number('') yang menghasilkan 0 dan membuat semua mapel kosong
     // keliru terhitung sebagai mapel bernilai.
@@ -2276,42 +2298,40 @@ function aiqSave(token,payload){
   const count=t=>result.soal.filter(q=>q.jenis===t).length;const row=[id,new Date(),String(user.id),String(user.nama||''),String(result.meta&&result.meta.mapel||''),String(result.meta&&result.meta.program||''),String(result.meta&&result.meta.kelas||''),String(result.meta&&result.meta.ujian||''),String(result.judul||''),count('PG'),count('BS'),count('ISIAN'),count('URAIAN'),json,'Belum Direview','',''];sh.appendRow(row);return {id,message:'Paket soal berhasil disimpan ke Bank Soal.'};
 }
 function aiqLoad(token,id){return getSavedSoalAI(token,id);}
-/** Memperbarui paket yang sudah tersimpan tanpa mengubah ID/pemilik/data paket lain. */
+function getSavedSoalAI(token,id){const user=getPortalSession_(token);_assertSoalTeacher_(user);const sh=_getSoalSheet_();if(sh.getLastRow()<2)throw new Error('Bank Soal masih kosong.');const v=sh.getDataRange().getValues();const r=v.slice(1).find(x=>String(x[0])===String(id)&&(String(x[2])===String(user.id)||String(user.peran).toUpperCase()==='ADMIN'));if(!r)throw new Error('Paket soal tidak ditemukan atau bukan milik akun ini.');return JSON.parse(String(r[13]));}
 function aiqUpdate(token,id,payload){
-  const user=getPortalSession_(token);_assertSoalTeacher_(user);
-  id=String(id||'').trim();if(!id)throw new Error('ID paket soal tidak valid.');
+  const user=getPortalSession_(token);
+  _assertSoalTeacher_(user);
   const result=payload&&payload.result;
   if(!result||!Array.isArray(result.soal)||!result.soal.length)throw new Error('Tidak ada soal untuk diperbarui.');
-  const sh=_getSoalSheet_();if(sh.getLastRow()<2)throw new Error('Bank Soal masih kosong.');
-  const values=sh.getDataRange().getValues();let rowNumber=0;let oldRow=null;
+  const sh=_getSoalSheet_();
+  if(sh.getLastRow()<2)throw new Error('Bank Soal masih kosong.');
+  const values=sh.getDataRange().getValues();
   for(let i=1;i<values.length;i++){
-    if(String(values[i][0])!==id)continue;
-    if(String(values[i][2])!==String(user.id)&&String(user.peran).toUpperCase()!=='ADMIN')throw new Error('Anda tidak berhak mengubah paket ini.');
-    rowNumber=i+1;oldRow=values[i];break;
+    const row=values[i];
+    if(String(row[0])!==String(id))continue;
+    const isOwner=String(row[2])===String(user.id);
+    const isAdmin=String(user.peran||'').toUpperCase()==='ADMIN';
+    if(!isOwner&&!isAdmin)throw new Error('Anda tidak berhak mengubah paket soal ini.');
+    const json=JSON.stringify(result);
+    if(json.length>45000)throw new Error('Paket soal terlalu besar untuk disimpan.');
+    const count=t=>result.soal.filter(q=>q.jenis===t).length;
+    // Struktur sheet lama: A:Q, JSON pada kolom N, status review pada O:Q.
+    sh.getRange(i+1,5,1,10).setValues([[
+      String(result.meta&&result.meta.mapel||''),
+      String(result.meta&&result.meta.program||''),
+      String(result.meta&&result.meta.kelas||''),
+      String(result.meta&&result.meta.ujian||''),
+      String(result.judul||''),
+      count('PG'),count('BS'),count('ISIAN'),count('URAIAN'),json
+    ]]);
+    sh.getRange(i+1,15,1,3).setValues([['Belum Direview','','']]);
+    return {id:String(id),message:'Paket soal berhasil diperbarui.'};
   }
-  if(!rowNumber||!oldRow)throw new Error('Paket soal tidak ditemukan.');
-  const json=JSON.stringify(result);if(json.length>45000)throw new Error('Paket soal terlalu besar untuk disimpan.');
-  const count=t=>result.soal.filter(q=>String(q.jenis||'').toUpperCase()===t).length;
-  // Kolom E:N berisi metadata dan JSON; A:D (ID, waktu, pemilik, nama guru) tetap.
-  const meta=result.meta||{};
-  sh.getRange(rowNumber,5,1,10).setValues([[
-    String(meta.mapel||oldRow[4]||''),String(meta.program||oldRow[5]||''),
-    String(meta.kelas||oldRow[6]||''),String(meta.ujian||oldRow[7]||''),
-    String(result.judul||''),count('PG'),count('BS'),count('ISIAN'),count('URAIAN'),json
-  ]]);
-  // Paket yang diedit perlu ditinjau ulang.
-  sh.getRange(rowNumber,15,1,3).setValues([['Belum Direview','','']]);
-  return {ok:true,id:id,message:'Perubahan paket soal berhasil disimpan. Status review dikembalikan menjadi Belum Direview.'};
+  throw new Error('Paket soal tidak ditemukan.');
 }
-function getSavedSoalAI(token,id){const user=getPortalSession_(token);_assertSoalTeacher_(user);const sh=_getSoalSheet_();if(sh.getLastRow()<2)throw new Error('Bank Soal masih kosong.');const v=sh.getDataRange().getValues();const r=v.slice(1).find(x=>String(x[0])===String(id)&&(String(x[2])===String(user.id)||String(user.peran).toUpperCase()==='ADMIN'));if(!r)throw new Error('Paket soal tidak ditemukan atau bukan milik akun ini.');return JSON.parse(String(r[13]));}
 function aiqMarkReviewed(token,id){const user=getPortalSession_(token);_assertSoalTeacher_(user);const sh=_getSoalSheet_();if(sh.getLastRow()<2)throw new Error('Bank Soal kosong.');const v=sh.getDataRange().getValues();for(let i=1;i<v.length;i++){const r=v[i];if(String(r[0])!==String(id))continue;if(String(r[2])!==String(user.id)&&String(user.peran).toUpperCase()!=='ADMIN')throw new Error('Anda tidak berhak mengubah paket ini.');sh.getRange(i+1,15,1,3).setValues([['Sudah Direview',String(user.nama||user.namaLengkap||''),new Date()]]);return {ok:true,message:'Paket ditandai sudah direview.'};}throw new Error('Paket soal tidak ditemukan.');}
-function _assertSoalTeacher_(user){
-  const role=String(user&&user.peran||'').trim().toUpperCase();
-  // TU juga diberi akses karena petugas TU dapat merangkap sebagai guru.
-  if(!['GURU','ADMIN','TU'].includes(role)){
-    throw new Error('Generator Soal AI hanya dapat digunakan akun GURU, ADMIN, dan TU.');
-  }
-}
+function _assertSoalTeacher_(user){const role=String(user&&user.peran||'').toUpperCase();if(!['GURU','ADMIN'].includes(role))throw new Error('Generator Soal hanya dapat digunakan akun GURU dan ADMIN.');}
 function _numSoal_(v){const n=Number(v||0);if(!Number.isInteger(n)||n<0||n>60)throw new Error('Jumlah soal harus bilangan bulat 0–60.');return n;}
 function _getSoalSheet_(){let sh=SpreadsheetApp.getActive().getSheetByName(SOAL_AI_CFG_.SHEET);if(!sh){setupGeneratorSoalAI();sh=SpreadsheetApp.getActive().getSheetByName(SOAL_AI_CFG_.SHEET);}else if(sh.getLastColumn()<SOAL_AI_HEADERS_.length){SOAL_AI_HEADERS_.forEach((h,i)=>{if(!sh.getRange(1,i+1).getValue())sh.getRange(1,i+1).setValue(h);});}return sh;}
 
