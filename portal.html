@@ -159,7 +159,7 @@
 <div class="panel hidden" id="gradePanel">
 <h3>Nilai & Rapor Santri</h3><p class="muted">Masukkan beberapa nilai Tugas/Harian dipisahkan koma (contoh: 80, 85, 90). Sistem menghitung rata-ratanya, lalu menghitung nilai akhir dengan bobot Tugas 30%, PTS 30%, PAS 40%. Nilai akhir muncul setelah ketiga komponen lengkap.</p>
 <div class="toolbar"><label>Kelas <select id="gradeClass" onchange="gradeClassChanged()"></select></label><label>Mata pelajaran <select id="gradeSubject" onchange="loadGradeRoster()"></select></label><label>Semester <select id="gradeSemester" onchange="loadGradeRoster();loadReport()"><option value="1">Ganjil</option><option value="2">Genap</option></select></label><button onclick="loadGradeRoster()">Muat Daftar Nilai</button></div>
-<div class="stats" id="gradeStats"></div><div class="tablewrap"><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>Tugas/Harian (beberapa nilai)</th><th>PTS (30%)</th><th>PAS (40%)</th><th>Nilai Akhir</th><th>Catatan</th></tr></thead><tbody id="gradeRows"><tr><td colspan="8">Pilih kelas dan mapel.</td></tr></tbody></table></div>
+<div class="stats" id="gradeStats"></div><div class="tablewrap"><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>Tugas/Harian (beberapa nilai)</th><th>PTS (30%)</th><th>PAS (40%)</th><th>Nilai Syafahi</th><th>Nilai Akhir</th><th>Catatan</th></tr></thead><tbody id="gradeRows"><tr><td colspan="9">Pilih kelas dan mapel.</td></tr></tbody></table></div>
 <p><button onclick="saveGradesUi()">Simpan Nilai</button> <span id="gradeMsg" class="muted"></span></p>
 <div id="gradeReportSection"><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>Leger & Rapor Kelas</h3><div class="toolbar"><button class="btnlight" onclick="loadReport()">Tampilkan Leger</button><label>Santri <select id="reportStudent"></select></label><button class="btnlight" onclick="printReportUi()">Cetak Leger</button><button onclick="printStudentReportUi()">Cetak Rapor Santri</button></div><div id="reportSummary" class="muted"></div><div class="tablewrap"><table><thead id="reportHead"></thead><tbody id="reportRows"><tr><td>Belum dimuat.</td></tr></tbody></table></div></div>
 </div>
@@ -392,24 +392,28 @@ async function loadGradeModule(){
  }catch(e){msg.textContent=e.message||String(e);}
 }
 function gradeClassChanged(){
- const kelas=document.getElementById('gradeClass').value;const role=String(DATA.user.peran||'').toUpperCase();
- const assigned=(GRADE_SETUP.assignments||[]).filter(a=>a.kelas===kelas||((GRADE_SETUP.classes||[]).some(c=>c.nama===kelas&&a.kelas===c.id)));
- let subjects=[];
- if(role==='GURU') subjects=assigned.map(a=>({id:a.idMapel,nama:a.namaMapel}));
- else subjects=(GRADE_SETUP.subjects||[]).filter(m=>assigned.some(a=>a.idMapel===m.id));
- const unique=[...new Map(subjects.filter(x=>x.id).map(x=>[x.id,x])).values()];
- document.getElementById('gradeSubject').innerHTML=unique.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('');
+ const kelas=document.getElementById('gradeClass').value;
+ // Seluruh mapel pada master MAPEL tersedia untuk kelas yang dapat diakses.
+ // Kelas Guru tetap dibatasi server berdasarkan penugasan GURU_MAPEL.
+ const unique=[...new Map((GRADE_SETUP.subjects||[]).filter(x=>x.id).map(x=>[String(x.id),x])).values()];
+ const subject=document.getElementById('gradeSubject');
+ subject.innerHTML=unique.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('');
  loadGradeRoster();loadReport();
+}
+function gradeIsSyafahiSubjectUi(name){
+ const n=String(name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'');
+ return ['bahasaarab','bahasainggris','fathulqorib','fathulqarib','taalimutaallim','talimmutaallim','tahfidzulquran','tahfidz','tahfizulquran','tahfiz'].includes(n);
 }
 async function loadGradeRoster(){
  const kelas=document.getElementById('gradeClass').value,id=document.getElementById('gradeSubject').value,sem=document.getElementById('gradeSemester').value,body=document.getElementById('gradeRows');
- if(!kelas||!id){body.innerHTML='<tr><td colspan="8">Tidak ada penugasan mapel untuk kelas ini.</td></tr>';return;}
+ if(!kelas||!id){body.innerHTML='<tr><td colspan="9">Pilih kelas dan mata pelajaran yang tersedia.</td></tr>';return;}
  body.innerHTML='<tr><td colspan="8">Memuat...</td></tr>';
- try{GRADE_ROSTER=await call('getGradeRoster',TOKEN,kelas,id,sem);const a=GRADE_ROSTER.students||[];document.getElementById('gradeStats').innerHTML=[['Santri',a.length],['Nilai terisi',a.filter(x=>x.tugasList!==''||x.pts!==''||x.pas!=='').length],['Mapel',GRADE_ROSTER.subject.nama]].map(x=>`<div class="stat"><small>${escapeHtml(x[0])}</small><b style="font-size:18px">${escapeHtml(x[1])}</b></div>`).join('');
- body.innerHTML=a.length?a.map((x,i)=>`<tr data-nis="${escapeHtml(x.nis)}"><td>${i+1}</td><td>${escapeHtml(x.nis)}</td><td>${escapeHtml(x.nama)}</td><td><input type="text" inputmode="decimal" class="gtugas" value="${escapeHtml(x.tugasList||x.ph)}" placeholder="80, 85, 90" style="width:150px"><small style="display:block">Rata-rata: ${escapeHtml(x.tugasRata||x.ph||'-')}</small></td><td><input type="number" min="0" max="100" step="0.01" class="gpts" value="${escapeHtml(x.pts)}" style="width:75px"></td><td><input type="number" min="0" max="100" step="0.01" class="gpas" value="${escapeHtml(x.pas)}" style="width:75px"></td><td>${escapeHtml(x.nilaiAkhir)}</td><td><input class="gcat" value="${escapeHtml(x.catatan)}" placeholder="Catatan" style="width:130px"></td></tr>`).join(''):'<tr><td colspan="8">Belum ada data santri di kelas ini.</td></tr>';
+ try{GRADE_ROSTER=await call('getGradeRoster',TOKEN,kelas,id,sem);const a=GRADE_ROSTER.students||[];document.getElementById('gradeStats').innerHTML=[['Santri',a.length],['Nilai terisi',a.filter(x=>x.tugasList!==''||x.pts!==''||x.pas!==''||x.syafahi!=='').length],['Mapel',GRADE_ROSTER.subject.nama]].map(x=>`<div class="stat"><small>${escapeHtml(x[0])}</small><b style="font-size:18px">${escapeHtml(x[1])}</b></div>`).join('');
+ const syafahiAllowed=gradeIsSyafahiSubjectUi(GRADE_ROSTER.subject&&GRADE_ROSTER.subject.nama);
+ body.innerHTML=a.length?a.map((x,i)=>`<tr data-nis="${escapeHtml(x.nis)}"><td>${i+1}</td><td>${escapeHtml(x.nis)}</td><td>${escapeHtml(x.nama)}</td><td><input type="text" inputmode="decimal" class="gtugas" value="${escapeHtml(x.tugasList||x.ph)}" placeholder="80, 85, 90" style="width:150px"><small style="display:block">Rata-rata: ${escapeHtml(x.tugasRata||x.ph||'-')}</small></td><td><input type="number" min="0" max="100" step="0.01" class="gpts" value="${escapeHtml(x.pts)}" style="width:75px"></td><td><input type="number" min="0" max="100" step="0.01" class="gpas" value="${escapeHtml(x.pas)}" style="width:75px"></td><td><input type="number" min="0" max="100" step="0.01" class="gsyafahi" value="${escapeHtml(x.syafahi)}" ${syafahiAllowed?'':'disabled title="Nilai syafahi tidak digunakan untuk mapel ini"'} style="width:90px" placeholder="${syafahiAllowed?'0–100':'—'}"></td><td>${escapeHtml(x.nilaiAkhir)}</td><td><input class="gcat" value="${escapeHtml(x.catatan)}" placeholder="Catatan" style="width:130px"></td></tr>`).join(''):'<tr><td colspan="9">Belum ada data santri di kelas ini.</td></tr>';
  }catch(e){body.innerHTML=`<tr><td colspan="8" class="error">${escapeHtml(e.message||e)}</td></tr>`;}
 }
-async function saveGradesUi(){if(!GRADE_ROSTER)return;const rows=[...document.querySelectorAll('#gradeRows tr[data-nis]')].map(tr=>({nis:tr.dataset.nis,tugas:tr.querySelector('.gtugas').value,pts:tr.querySelector('.gpts').value,pas:tr.querySelector('.gpas').value,catatan:tr.querySelector('.gcat').value}));
+async function saveGradesUi(){if(!GRADE_ROSTER)return;const rows=[...document.querySelectorAll('#gradeRows tr[data-nis]')].map(tr=>({nis:tr.dataset.nis,tugas:tr.querySelector('.gtugas').value,pts:tr.querySelector('.gpts').value,pas:tr.querySelector('.gpas').value,syafahi:tr.querySelector('.gsyafahi').value,catatan:tr.querySelector('.gcat').value}));
  try{const r=await call('saveGradeBatch',TOKEN,{kelas:document.getElementById('gradeClass').value,idMapel:document.getElementById('gradeSubject').value,semester:document.getElementById('gradeSemester').value,nilai:rows});document.getElementById('gradeMsg').textContent=r.message;await loadGradeRoster();await loadReport();}catch(e){document.getElementById('gradeMsg').textContent=e.message||String(e);}
 }
 async function loadReport(){const kelas=document.getElementById('gradeClass').value,sem=document.getElementById('gradeSemester').value;if(!kelas)return;const head=document.getElementById('reportHead'),body=document.getElementById('reportRows');body.innerHTML='<tr><td>Memuat leger...</td></tr>';
