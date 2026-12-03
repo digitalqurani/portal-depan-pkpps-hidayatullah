@@ -1,3 +1,4 @@
+// Portal API proxy — contract: { action, args } -> Apps Script { ok, data/error }.
 const GAS_URL = process.env.GAS_WEB_APP_URL;
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
