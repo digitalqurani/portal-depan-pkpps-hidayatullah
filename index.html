@@ -157,7 +157,7 @@
 </div>
 
 <div class="panel hidden" id="gradePanel">
-<h3>Nilai & Rapor Santri</h3><p class="muted">Masukkan beberapa nilai Tugas/Harian dipisahkan koma (contoh: 80, 85, 90). Sistem menghitung rata-ratanya, lalu menghitung nilai akhir dengan bobot Tugas 30%, PTS 30%, PAS 40%. Nilai akhir muncul setelah ketiga komponen lengkap.</p>
+<h3>Nilai & Rapor Santri</h3><p class="muted">Guru menginput nilai sesuai penugasan mapel; Admin dapat memilih semua mapel; Walas dapat mengoreksi nilai untuk kelasnya. Ujian Syafahi tersedia sebagai pilihan terpisah untuk 6 mapel khusus.</p>
 <div class="toolbar"><label>Kelas <select id="gradeClass" onchange="gradeClassChanged()"></select></label><label>Mata pelajaran <select id="gradeSubject" onchange="loadGradeRoster()"></select></label><label>Semester <select id="gradeSemester" onchange="loadGradeRoster();loadReport()"><option value="1">Ganjil</option><option value="2">Genap</option></select></label><button onclick="loadGradeRoster()">Muat Daftar Nilai</button></div>
 <div class="stats" id="gradeStats"></div><div class="tablewrap"><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>Tugas/Harian (beberapa nilai)</th><th>PTS (30%)</th><th>PAS (40%)</th><th>Nilai Syafahi</th><th>Nilai Akhir</th><th>Catatan</th></tr></thead><tbody id="gradeRows"><tr><td colspan="9">Pilih kelas dan mapel.</td></tr></tbody></table></div>
 <p><button onclick="saveGradesUi()">Simpan Nilai</button> <span id="gradeMsg" class="muted"></span></p>
@@ -411,15 +411,15 @@ async function loadGradeModule(){
 function gradeClassChanged(){
  const kelas=document.getElementById('gradeClass').value;const role=String(DATA.user.peran||'').toUpperCase();
  const assigned=(GRADE_SETUP.assignments||[]).filter(a=>a.kelas===kelas||((GRADE_SETUP.classes||[]).some(c=>c.nama===kelas&&a.kelas===c.id)));
+ // Admin dan Walas dapat memilih semua mapel master; Guru tetap mengikuti penugasan reguler.
  let subjects=[];
  if(role==='GURU') subjects=assigned.map(a=>({id:a.idMapel,nama:a.namaMapel}));
- else subjects=(GRADE_SETUP.subjects||[]).filter(m=>assigned.some(a=>a.idMapel===m.id));
+ else subjects=GRADE_SETUP.subjects||[];
  const unique=[...new Map(subjects.filter(x=>x.id).map(x=>[x.id,x])).values()];
- const syafahiNames=['Bahasa Arab','Bahasa Inggris','Fathul Qorib',"Ta'lim Muta'allim","Tahfidzul Qur'an",'Praktek Ibadah (Fiqih)'];
- const aliases=[['Bahasa Arab',['bahasa arab']],['Bahasa Inggris',['bahasa inggris']],['Fathul Qorib',['fathul qorib','fathul qarib']], ["Ta'lim Muta'allim",["ta'lim muta'allim",'talim mutallim','ta’lim muta’allim']], ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']], ['Praktek Ibadah (Fiqih)',['fiqh','fiqih']]];
+ const aliases=[['Bahasa Arab',['bahasa arab']],['Bahasa Inggris',['bahasa inggris']],['Fathul Qorib',['fathul qorib','fathul qarib']], ["Ta'lim Muta'allim",["ta'lim muta'allim",'talim mutallim','ta’lim muta’allim']], ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']], ['Praktek Ibadah (Fiqih)',['praktek ibadah fiqih','praktek ibadah fiqh']]];
  const norm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
  const all=GRADE_SETUP.subjects||[];
- const special=role==='GURU'?aliases.map(([label,keys])=>{const found=all.find(m=>keys.some(k=>norm(m.nama)===norm(k)));return found?{id:found.id,nama:label}:null;}).filter(Boolean):[];
+ const special=['GURU','ADMIN','WALI'].includes(role)?aliases.map(([label,keys])=>{const found=all.find(m=>keys.some(k=>norm(m.nama)===norm(k)));return found?{id:found.id,nama:label}:null;}).filter(Boolean):[];
  const opts=unique.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('')+special.map(x=>`<option value="SYA::${escapeHtml(x.id)}">Ujian Syafahi — ${escapeHtml(x.nama)}</option>`).join('');
  document.getElementById('gradeSubject').innerHTML=opts;
  loadGradeRoster();loadReport();
