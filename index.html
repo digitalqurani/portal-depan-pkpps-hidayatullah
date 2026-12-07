@@ -1170,17 +1170,14 @@ function jsq(v){return String(v??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
 
 async function createUser(){if(!DATA||DATA.user.peran!=='ADMIN'){document.getElementById('userMsg').textContent='Akses ditolak. Hanya ADMIN yang dapat membuat akun.';return}const d={nama:document.getElementById('newName').value,username:document.getElementById('newUsername').value,pin:document.getElementById('newPin').value,peran:document.getElementById('newRole').value,kodeGuru:document.getElementById('newKode').value};try{document.getElementById('userMsg').textContent=await call('createPortalUser',TOKEN,d);['newName','newUsername','newPin','newKode'].forEach(id=>document.getElementById(id).value='');await loadUsers()}catch(e){document.getElementById('userMsg').textContent=e.message}}
 function openGeneratorSoalAI(){
- // Buka tab kosong secara langsung agar tidak diblokir browser sebagai pop-up.
- const win=window.open('about:blank','_blank');
+ // Buka langsung deployment Generator Soal AI yang sudah dikonfirmasi pengguna.
+ // Parameter page=generator meminta doGet menampilkan GeneratorSoal.html.
+ const baseUrl='https://script.google.com/macros/s/AKfycbyMWicFW7f9UfT7lnOsOD7xWx6JWxOgOQHX48FlXiQ2reMmgaY2fDK7UxMYumOx7bLrOw/exec';
+ const target=baseUrl+'?page=generator&token='+encodeURIComponent(TOKEN);
+ const win=window.open(target,'_blank');
  if(!win){
    alert('Izinkan pop-up untuk membuka Generator Soal AI.');
-   return;
  }
- win.document.write('<!doctype html><title>Memuat Generator Soal AI...</title><p style="font-family:Arial;padding:24px">Menghubungkan ke Generator Soal AI...</p>');
- call('getPortalWebAppUrl').then(function(baseUrl){
-   if(!baseUrl){win.close();alert('URL Web App tidak ditemukan. Periksa deployment Apps Script.');return;}
-   win.location.href=baseUrl+'?page=generator&token='+encodeURIComponent(TOKEN);
- }).catch(function(err){win.close();alert('Gagal mengambil URL Web App: '+(err&&err.message?err.message:err));});
 }
 
 /* ===== MODUL TAHFIDZ PORTAL V1.0 ===== */
