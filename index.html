@@ -447,10 +447,11 @@ function gradeClassChanged(){
    .replace(/[\u0300-\u036f]/g,'')
    .replace(/[^a-z0-9]/g,'');
 
- // Admin dan Wali melihat semua mapel aktif.
- // Guru tetap dibatasi penugasan pada kelas yang dipilih.
+ // Admin, Wali, dan guru yang ditetapkan sebagai Wali Kelas dapat memilih
+ // semua mapel aktif pada kelas waliannya. Guru biasa tetap mengikuti penugasan.
  let subjects=[];
- if(role==='GURU'){
+ const isHomeroomTeacher=role==='GURU'&&!!DATA.user.isWaliKelas;
+ if(role==='GURU'&&!isHomeroomTeacher){
    const assigned=(GRADE_SETUP.assignments||[]).filter(a=>
      a.kelas===kelas ||
      (GRADE_SETUP.classes||[]).some(c=>c.nama===kelas&&a.kelas===c.id)
@@ -459,7 +460,7 @@ function gradeClassChanged(){
      .map(a=>all.find(m=>m.id===a.idMapel&&isActive(m)))
      .filter(Boolean);
  }else{
-   subjects=all;
+   subjects=all.filter(isActive);
  }
 
  // Hilangkan nama ganda; pertahankan entri pertama dari master MAPEL.
