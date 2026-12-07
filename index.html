@@ -192,9 +192,8 @@ async function prosesLoginPortal(){
   const r=await call('loginPortal',document.getElementById('username').value,document.getElementById('pin').value);
   TOKEN=r.token;
   const roles=Array.isArray(r.roles)?r.roles.map(x=>String(x||'').trim().toUpperCase()):[];
-  // Akun dengan peran WALI otomatis masuk sebagai WALI agar modul Nilai & Rapor
-  // dan hak cetak rapor kelas tersedia. Tidak ada dialog pemilihan peran saat login.
-  const chosen=roles.includes('WALI')?'WALI':String(r.user.peran||'').trim().toUpperCase();
+  // Pertahankan peran utama akun; WALI_KELAS adalah akses tambahan, bukan WALI (Wali Santri).
+  const chosen=String(r.user.peran||'').trim().toUpperCase();
   if(roles.length>1){
    if(!roles.includes(chosen))throw new Error('Peran utama akun tidak terdaftar.');
    await call('activatePortalRole',TOKEN,chosen);
@@ -474,16 +473,16 @@ function gradeClassChanged(){
    unique.push({id:m.id,nama:m.nama});
  });
 
- // Daftar khusus Syafahi untuk Admin/Wali tetap mengikuti status Aktif.
+ // Daftar Syafahi untuk Admin dan Guru yang ditetapkan sebagai Wali Kelas.
  const aliases=[
    ['Bahasa Arab',['bahasa arab']],
    ['Bahasa Inggris',['bahasa inggris']],
    ['Fathul Qorib',['fathul qorib','fathul qarib']],
    ["Ta'lim Muta'allim",["ta'lim muta'allim",'talim mutallim']],
    ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']],
-   ['Praktek Ibadah (Fiqih)',['praktek ibadah fiqih','praktek ibadah fiqh']]
  ];
- const specialRaw=['ADMIN','WALI'].includes(role)
+ const canManageSyafahi=role==='ADMIN'||(role==='GURU'&&!!DATA.user.isWaliKelas);
+ const specialRaw=canManageSyafahi
    ?aliases.map(([label,keys])=>{
       const found=all.find(m=>isActive(m)&&keys.some(k=>norm(m.nama)===norm(k)));
       return found?{id:found.id,nama:label}:null;
