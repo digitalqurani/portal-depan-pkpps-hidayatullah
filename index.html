@@ -161,7 +161,7 @@
 <div class="toolbar"><label>Kelas <select id="gradeClass" onchange="gradeClassChanged()"></select></label><label>Mata pelajaran <select id="gradeSubject" onchange="loadGradeRoster()"></select></label><label>Semester <select id="gradeSemester" onchange="loadGradeRoster();loadReport()"><option value="1">Ganjil</option><option value="2">Genap</option></select></label><button onclick="loadGradeRoster()">Muat Daftar Nilai</button></div>
 <div class="stats" id="gradeStats"></div><div class="tablewrap"><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>Tugas/Harian (beberapa nilai)</th><th>PTS (30%)</th><th>PAS (40%)</th><th>Nilai Syafahi</th><th>Nilai Akhir</th><th>Catatan</th></tr></thead><tbody id="gradeRows"><tr><td colspan="9">Pilih kelas dan mapel.</td></tr></tbody></table></div>
 <p><button onclick="saveGradesUi()">Simpan Nilai</button> <span id="gradeMsg" class="muted"></span></p>
-<div id="gradeReportSection"><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>Leger & Rapor Kelas</h3><div class="toolbar"><button class="btnlight" onclick="loadReport()">Tampilkan Leger</button><label>Santri <select id="reportStudent"></select></label><button class="btnlight" onclick="printReportUi()">Cetak Leger</button><button onclick="printStudentReportUi()">Cetak Rapor Santri</button></div><div id="reportSummary" class="muted"></div><div class="tablewrap"><table><thead id="reportHead"></thead><tbody id="reportRows"><tr><td>Belum dimuat.</td></tr></tbody></table></div></div>
+<div id="gradeReportSection"><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>Leger & Rapor Kelas</h3><p class="muted">Wali Kelas hanya dapat mencetak rapor kelas yang diampunya. Admin dan TU dapat memilih semua kelas.</p><div class="toolbar"><button class="btnlight" onclick="loadReport()">Tampilkan Leger</button><label>Santri <select id="reportStudent"></select></label><button class="btnlight" onclick="printReportUi()">Cetak Leger Kelas</button><button onclick="printStudentReportUi()">Cetak Rapor Santri</button></div><div id="reportSummary" class="muted"></div><div class="tablewrap"><table><thead id="reportHead"></thead><tbody id="reportRows"><tr><td>Belum dimuat.</td></tr></tbody></table></div></div>
 </div>
 
 </div></main></div></div></div>
@@ -413,7 +413,7 @@ function gradeClassChanged(){
  const role=String(DATA.user.peran||'').toUpperCase();
  const all=GRADE_SETUP.subjects||[];
 
- // Hanya mapel dengan status Aktif yang ditampilkan.
+ // Wali/Admin melihat seluruh mapel pada master MAPEL. Guru tetap dibatasi penugasan.
  const isActive=m=>String(m.status||'').trim().toLowerCase()==='aktif';
  const norm=v=>String(v||'').toLowerCase()
    .normalize('NFD')
@@ -432,11 +432,10 @@ function gradeClassChanged(){
      .map(a=>all.find(m=>m.id===a.idMapel&&isActive(m)))
      .filter(Boolean);
  }else{
-   subjects=all.filter(isActive);
+   subjects=all;
  }
 
- // Hilangkan nama ganda. Karena mapel Nonaktif sudah disaring,
- // ID pertama dari mapel Aktif dengan nama tersebut yang dipakai.
+ // Hilangkan nama ganda; pertahankan entri pertama dari master MAPEL.
  const unique=[];
  const seenNames=new Set();
  subjects.forEach(m=>{
@@ -447,7 +446,7 @@ function gradeClassChanged(){
    unique.push({id:m.id,nama:m.nama});
  });
 
- // Daftar khusus Syafahi untuk Admin/Wali, hanya mapel Aktif.
+ // Daftar khusus Syafahi untuk Admin/Wali tetap mengikuti status Aktif.
  const aliases=[
    ['Bahasa Arab',['bahasa arab']],
    ['Bahasa Inggris',['bahasa inggris']],
