@@ -108,7 +108,7 @@ textarea[dir="auto"],textarea[dir="ltr"]{text-align:start;unicode-bidi:plaintext
  </div>
 
  <h3 style="margin-top:18px">2. Unggah Materi</h3>
- <label for="file">Foto / PDF / DOCX / TXT (maksimal 3 MB)</label>
+ <label for="file">Foto / PDF / DOCX / TXT (maksimal 5 MB)</label>
  <input id="file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.docx,.txt,image/jpeg,image/png,image/webp,application/pdf">
  <div class="actions"><button class="secondary" id="readFile" onclick="readUpload()">Baca File / OCR</button><span id="ocrStatus" class="muted"></span></div>
  <p class="muted">Foto dan PDF menggunakan OCR Google Drive dengan bahasa Arab. DOCX dikonversi menjadi teks. File sementara akan dibuang setelah teks diambil.</p>
@@ -182,7 +182,7 @@ textarea[dir="auto"],textarea[dir="ltr"]{text-align:start;unicode-bidi:plaintext
    <button class="secondary" onclick="formatRepairText()">Rapikan Arah Teks</button>
    <button class="secondary" onclick="printRepair()">Cetak / Simpan PDF</button>
   </div>
-  <div id="repairStatus" class="muted">Pilih file DOCX maksimal 3 MB.</div>
+  <div id="repairStatus" class="muted">Pilih file DOCX maksimal 5 MB.</div>
  </div>
  <label for="repairEditor" style="margin-top:14px">Editor hasil perapian (dapat dikoreksi)</label>
  <textarea id="repairEditor" dir="auto" placeholder="Hasil pembacaan file Word akan tampil di sini. Anda juga dapat menempel teks soal secara langsung."></textarea>
@@ -198,17 +198,10 @@ textarea[dir="auto"],textarea[dir="ltr"]{text-align:start;unicode-bidi:plaintext
 </div>
 
 <script>
-// Token sesi dikirim Portal melalui URL ?token=... (halaman ini berjalan di Vercel).
-const TOKEN = new URLSearchParams(window.location.search).get('token') || '';
+const TOKEN = <?!= JSON.stringify(INITIAL_TOKEN || '') ?>;
 let CURRENT = null;
 let CURRENT_ID = '';
-async function gas(fn,...args){
- const response=await fetch('/api/generator',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:fn,args})});
- let payload;try{payload=await response.json();}catch(e){throw new Error('Respons API bukan JSON. Periksa konfigurasi GAS_WEB_APP_URL pada Vercel.');}
- if(!response.ok)throw new Error(payload.error||('API gagal dengan HTTP '+response.status));
- if(!payload.ok)throw new Error(payload.error||'Permintaan ke layanan Generator Soal gagal.');
- return payload.data;
-}
+function gas(fn,...args){return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(new Error(e.message||e)))[fn](...args));}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function dirOf(s){
  const text=String(s||'');
@@ -293,7 +286,7 @@ async function loadDatabaseOptions(user){
 }
 async function readUpload(){
  const f=document.getElementById('file').files[0];if(!f){alert('Pilih file terlebih dahulu.');return;}
- if(f.size>3*1024*1024){alert('Ukuran file maksimal 3 MB.');return;}
+ if(f.size>5*1024*1024){alert('Ukuran file maksimal 5 MB.');return;}
  const b=document.getElementById('readFile'),s=document.getElementById('ocrStatus');
  b.disabled=true;b.textContent='Membaca file...';s.textContent='Mengunggah dan mengekstrak teks...';
  try{
@@ -491,7 +484,7 @@ async function readRepairDocx(){
  const status=document.getElementById('repairStatus');
  const btn=document.getElementById('repairReadBtn');
  if(!file){alert('Pilih file Word (.docx) terlebih dahulu.');return;}
- if(file.size>3*1024*1024){alert('Ukuran file maksimal 3 MB.');return;}
+ if(file.size>5*1024*1024){alert('Ukuran file maksimal 5 MB.');return;}
  if(!/\.docx$/i.test(file.name)){alert('Gunakan file .docx.');return;}
  btn.disabled=true;status.textContent='Membaca dokumen Word...';
  try{
