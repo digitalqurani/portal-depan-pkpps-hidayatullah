@@ -185,7 +185,7 @@ async function call(fn,...args){
 }
 window.getPortalApiMetrics=()=>PORTAL_API_METRICS.slice();
 window.clearPortalApiMetrics=()=>{PORTAL_API_METRICS.length=0;};
-async function prosesLoginPortal(){document.getElementById('err').textContent='Memeriksa akun...';try{const r=await call('loginPortal',document.getElementById('username').value,document.getElementById('pin').value);TOKEN=r.token;/* Multi-role accounts: no manual role prompt or forced single-role activation. The dashboard loads with the user's assigned roles. */DATA=await call('getPortalDashboard',TOKEN);render();document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden')}catch(e){document.getElementById('err').textContent=e.message}}
+async function prosesLoginPortal(){document.getElementById('err').textContent='Memeriksa akun...';try{const r=await call('loginPortal',document.getElementById('username').value,document.getElementById('pin').value);TOKEN=r.token;/* Keep the backend session role initialized without asking the user to choose. */const chosen=String(r.user.peran||'').trim().toUpperCase();if(r.roles&&r.roles.includes(chosen)){await call('activatePortalRole',TOKEN,chosen);}DATA=await call('getPortalDashboard',TOKEN);render();document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden')}catch(e){document.getElementById('err').textContent=e.message}}
 window.prosesLoginPortal=prosesLoginPortal;
 function render(){
  const u=DATA.user, role=String(u.peran||'').trim().toUpperCase();
