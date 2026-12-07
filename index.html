@@ -194,7 +194,7 @@ async function prosesLoginPortal(){
   const roles=Array.isArray(r.roles)?r.roles.map(x=>String(x||'').trim().toUpperCase()):[];
   // Akun dengan peran WALI otomatis masuk sebagai WALI agar modul Nilai & Rapor
   // dan hak cetak rapor kelas tersedia. Tidak ada dialog pemilihan peran saat login.
-  const chosen=roles.includes('WALI')?'WALI':String(r.user.peran||'').trim().toUpperCase();
+  const chosen=(roles.includes('WALI')||roles.includes('WALI_KELAS'))?'WALI':String(r.user.peran||'').trim().toUpperCase();
   if(roles.length>1){
    if(!roles.includes(chosen))throw new Error('Peran utama akun tidak terdaftar.');
    await call('activatePortalRole',TOKEN,chosen);
