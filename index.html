@@ -185,7 +185,28 @@ async function call(fn,...args){
 }
 window.getPortalApiMetrics=()=>PORTAL_API_METRICS.slice();
 window.clearPortalApiMetrics=()=>{PORTAL_API_METRICS.length=0;};
-async function prosesLoginPortal(){document.getElementById('err').textContent='Memeriksa akun...';try{const r=await call('loginPortal',document.getElementById('username').value,document.getElementById('pin').value);TOKEN=r.token;const chosen=String(r.user.peran||'').trim().toUpperCase();if(r.roles&&r.roles.length>1){if(!r.roles.includes(chosen))throw new Error('Peran utama akun tidak terdaftar.');await call('activatePortalRole',TOKEN,chosen);}DATA=await call('getPortalDashboard',TOKEN);render();document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden')}catch(e){document.getElementById('err').textContent=e.message}}
+async function prosesLoginPortal(){
+ const err=document.getElementById('err');
+ err.textContent='Memeriksa akun...';
+ try{
+  const r=await call('loginPortal',document.getElementById('username').value,document.getElementById('pin').value);
+  TOKEN=r.token;
+  const roles=Array.isArray(r.roles)?r.roles.map(x=>String(x||'').trim().toUpperCase()):[];
+  // Akun dengan peran WALI otomatis masuk sebagai WALI agar modul Nilai & Rapor
+  // dan hak cetak rapor kelas tersedia. Tidak ada dialog pemilihan peran saat login.
+  const chosen=roles.includes('WALI')?'WALI':String(r.user.peran||'').trim().toUpperCase();
+  if(roles.length>1){
+   if(!roles.includes(chosen))throw new Error('Peran utama akun tidak terdaftar.');
+   await call('activatePortalRole',TOKEN,chosen);
+  }
+  DATA=await call('getPortalDashboard',TOKEN);
+  render();
+  document.getElementById('login').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+ }catch(e){
+  err.textContent=e&&e.message?e.message:'Login gagal. Silakan coba kembali.';
+ }
+}
 window.prosesLoginPortal=prosesLoginPortal;
 function render(){
  const u=DATA.user, role=String(u.peran||'').trim().toUpperCase();
