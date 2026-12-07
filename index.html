@@ -40,10 +40,10 @@
   <p class="muted" style="margin-top:12px">Hijau = Terisi (guru mengisi status Hadir). Merah = Kosong (status bukan Hadir atau belum ada absensi setelah 10 menit dari jam selesai). Kuning = Menunggu. Jadwal yang belum dimulai tidak dihitung kosong.</p>
 </div></div><div class="panel"><h3 id="module">Modul yang tersedia</h3><div class="cards" id="cards"></div></div>
 <div class="panel hidden" id="userAdmin"><h3>Manajemen Pengguna · ADMIN</h3><p class="muted">Daftar akun diambil langsung dari sheet PENGGUNA. PIN tidak ditampilkan.</p>
-<div class="toolbar"><input id="userSearch" placeholder="Cari nama / username..." oninput="filterUsers()"><select id="roleFilter" onchange="filterUsers()"><option value="">Semua peran</option><option>ADMIN</option><option>TU</option><option>BENDAHARA</option><option>GURU</option><option>WALI</option><option>SISWA</option></select><select id="statusFilter" onchange="filterUsers()"><option value="">Semua status</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select><button class="btnlight" onclick="loadUsers()">Muat ulang</button></div>
+<div class="toolbar"><input id="userSearch" placeholder="Cari nama / username..." oninput="filterUsers()"><select id="roleFilter" onchange="filterUsers()"><option value="">Semua peran</option><option>ADMIN</option><option>TU</option><option>BENDAHARA</option><option>GURU</option><option>WALI_KELAS</option><option>WALI_SANTRI</option><option>SISWA</option></select><select id="statusFilter" onchange="filterUsers()"><option value="">Semua status</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select><button class="btnlight" onclick="loadUsers()">Muat ulang</button></div>
 <div id="userCount" class="muted">Memuat daftar pengguna...</div><div class="tablewrap"><table><thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Kode Guru</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="userRows"><tr><td colspan="6">Memuat...</td></tr></tbody></table></div>
 <div class="notice">Reset PIN hanya dilakukan oleh ADMIN. PIN baru harus 6–12 digit angka. Sampaikan PIN kepada pengguna secara pribadi.</div>
-<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3>Buat Akun Pengguna</h3><p class="muted">Khusus ADMIN. Untuk akun guru yang sudah ada, jangan dibuat ulang.</p><div class="formgrid"><label>Nama lengkap<input id="newName" placeholder="Nama pengguna"></label><label>Username<input id="newUsername" placeholder="username"></label><label>PIN awal<input id="newPin" type="password" placeholder="6–12 digit angka"></label><label>Peran<select id="newRole"><option>TU</option><option>BENDAHARA</option><option>GURU</option><option>WALI</option><option>SISWA</option></select></label><label>Kode Guru (khusus guru)<input id="newKode" placeholder="Contoh: 3"></label></div><p><button onclick="createUser()">Simpan Akun</button></p><p id="userMsg" class="muted"></p>
+<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3>Buat Akun Pengguna</h3><p class="muted">Khusus ADMIN. Untuk akun guru yang sudah ada, jangan dibuat ulang.</p><div class="formgrid"><label>Nama lengkap<input id="newName" placeholder="Nama pengguna"></label><label>Username<input id="newUsername" placeholder="username"></label><label>PIN awal<input id="newPin" type="password" placeholder="6–12 digit angka"></label><label>Peran<select id="newRole"><option>TU</option><option>BENDAHARA</option><option>GURU</option><option>WALI_KELAS</option><option>WALI_SANTRI</option><option>SISWA</option></select></label><label>Kode Guru (khusus guru)<input id="newKode" placeholder="Contoh: 3"></label></div><p><button onclick="createUser()">Simpan Akun</button></p><p id="userMsg" class="muted"></p>
 </div>
 <div class="panel hidden" id="kbmPanel">
 <h3>Absensi KBM & Jurnal Mengajar</h3>
@@ -251,7 +251,7 @@ function showModule(m){
   if(moduleName.toLowerCase()==='kelas & wali kelas' && role==='ADMIN'){classPanel.classList.remove('hidden');loadClassManagement();return;}
 
   if(role==='GURU'&&moduleName.toLowerCase()==='rapor wali kelas'){alert('Menu rapor hanya dikelola oleh Admin/TU. Guru menggunakan menu Input Nilai.');return;}
-  if(['nilai & rapor','input nilai','rapor wali kelas','nilai'].includes(moduleName.toLowerCase()) && (['ADMIN','GURU','WALI','WALI_KELAS','TU'].includes(role)||portalHasRole('WALI_KELAS'))){const reportSection=document.getElementById('gradeReportSection');if(reportSection)reportSection.classList.toggle('hidden',role==='GURU'&&!portalHasRole('WALI_KELAS'));if(role==='GURU'&&!portalHasRole('WALI_KELAS'))gradePanel.querySelector('h3').textContent='Input Nilai Santri';else gradePanel.querySelector('h3').textContent='Nilai & Rapor Santri';gradePanel.classList.remove('hidden');loadGradeModule();return;}
+  if(['nilai & rapor','input nilai','rapor wali kelas','nilai'].includes(moduleName.toLowerCase()) && (['ADMIN','GURU','WALI_SANTRI','WALI_KELAS','TU'].includes(role)||portalHasRole('WALI_KELAS'))){const reportSection=document.getElementById('gradeReportSection');if(reportSection)reportSection.classList.toggle('hidden',role==='GURU'&&!portalHasRole('WALI_KELAS'));if(role==='GURU'&&!portalHasRole('WALI_KELAS'))gradePanel.querySelector('h3').textContent='Input Nilai Santri';else gradePanel.querySelector('h3').textContent='Nilai & Rapor Santri';gradePanel.classList.remove('hidden');loadGradeModule();return;}
 
   if(moduleName.toLowerCase()==='jadwal kbm' && ['ADMIN','GURU','TU'].includes(role)){schedulePanel.classList.remove('hidden');loadPortalSchedules();return;}
 
@@ -291,11 +291,11 @@ function showModule(m){
     return;
   }
 
-  if(moduleName.toLowerCase()==='tahfidz' && ['ADMIN','GURU','WALI','SISWA','TU'].includes(role)){loadTahfidzModule();return;}
+  if(moduleName.toLowerCase()==='tahfidz' && ['ADMIN','GURU','WALI_SANTRI','SISWA','TU'].includes(role)){loadTahfidzModule();return;}
   if(moduleName.toLowerCase()==='data guru' && ['ADMIN','TU'].includes(role)){loadTeacherDirectory();return;}
   if(moduleName.toLowerCase()==='pengaturan' && role==='ADMIN'){loadPortalSettings();return;}
   if(moduleName.toLowerCase()==='data santri' && ['ADMIN','TU'].includes(role)){loadSantriDirectory();return;}
-  if(moduleName.toLowerCase()==='absensi santri' && ['ADMIN','GURU','WALI','TU'].includes(role)){loadSantriAttendance();return;}
+  if(moduleName.toLowerCase()==='absensi santri' && ['ADMIN','GURU','WALI_KELAS','TU'].includes(role)){loadSantriAttendance();return;}
   if(moduleName.toLowerCase()==='honor guru' && ['ADMIN','BENDAHARA'].includes(role)){loadHonorModule();return;}
   cards.innerHTML=`<div class="card"><b>${escapeHtml(moduleName)}</b><p class="muted">Menu telah disiapkan. Fungsi pengelolaan dan penyimpanan data akan diintegrasikan pada tahap berikutnya.</p></div>`;
 }
@@ -413,7 +413,7 @@ function gradeClassChanged(){
  const kelas=document.getElementById('gradeClass').value;
  const role=String(DATA.user.peran||'').trim().toUpperCase();
  const roles=new Set([role,...(Array.isArray(DATA.user.roles)?DATA.user.roles:[])].map(x=>String(x||'').trim().toUpperCase()));
- const isWali=roles.has('WALI_KELAS')||roles.has('WALI');
+ const isWali=roles.has('WALI_KELAS')||roles.has('WALI_SANTRI');
  const assigned=(GRADE_SETUP.assignments||[]).filter(a=>a.kelas===kelas||((GRADE_SETUP.classes||[]).some(c=>c.nama===kelas&&a.kelas===c.id)));
  // Guru murni dibatasi penugasan; akun Guru + Wali Kelas memakai akses Wali Kelas.
  let subjects=[];
@@ -424,7 +424,7 @@ function gradeClassChanged(){
  const unique=[...new Map(subjects.filter(x=>x.id&&x.nama).map(x=>[norm(x.nama),x])).values()];
  const aliases=[['Bahasa Arab',['bahasa arab']],['Bahasa Inggris',['bahasa inggris']],['Fathul Qorib',['fathul qorib','fathul qarib']], ["Ta'lim Muta'allim",["ta'lim muta'allim",'talim mutallim','ta’lim muta’allim']], ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']], ['Praktek Ibadah (Fiqih)',['praktek ibadah fiqih','praktek ibadah fiqh']]];
  const all=GRADE_SETUP.subjects||[];
- const specialRaw=[...roles].some(r=>['ADMIN','WALI','WALI_KELAS'].includes(r))?aliases.map(([label,keys])=>{const found=all.find(m=>keys.some(k=>norm(m.nama)===norm(k)));return found?{id:found.id,nama:label}:null;}).filter(Boolean):[];
+ const specialRaw=[...roles].some(r=>['ADMIN','WALI_KELAS'].includes(r))?aliases.map(([label,keys])=>{const found=all.find(m=>keys.some(k=>norm(m.nama)===norm(k)));return found?{id:found.id,nama:label}:null;}).filter(Boolean):[];
  const special=[...new Map(specialRaw.map(x=>[x.id,x])).values()];
  const opts=unique.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('')+special.map(x=>`<option value="SYA::${escapeHtml(x.id)}">Ujian Syafahi — ${escapeHtml(x.nama)}</option>`).join('');
  document.getElementById('gradeSubject').innerHTML=opts;
@@ -614,7 +614,7 @@ function filterUsers(){
   return `<tr><td>${escapeHtml(u.nama)}</td><td>${escapeHtml(u.username)}</td><td>${escapeHtml(roles)}</td><td>${escapeHtml(u.kodeGuru||'-')}</td><td><span class="${u.aktif?'ok':'error'}">${u.aktif?'Aktif':'Nonaktif'}</span></td><td><button class="btnsmall btnlight" onclick="editUserRoles('${jsq(u.id)}','${jsq(u.nama)}','${jsq(roles)}')">Atur Peran</button> <button class="btnsmall btnlight" onclick="toggleUser('${jsq(u.id)}',${!u.aktif})">${u.aktif?'Nonaktifkan':'Aktifkan'}</button> <button class="btnsmall" onclick="resetUserPin('${jsq(u.id)}','${jsq(u.nama)}')">Reset PIN</button> <button class="btnsmall" style="background:#b42318" onclick="deleteUser('${jsq(u.id)}','${jsq(u.nama)}','${jsq(roles)}')">Hapus</button></td></tr>`;
  }).join(''):'<tr><td colspan="6">Tidak ada akun yang cocok.</td></tr>';
 }
-async function editUserRoles(id,nama,current){const allowed=['ADMIN','TU','BENDAHARA','GURU','WALI','SISWA'];const value=prompt('Atur beberapa peran untuk '+nama+'.\nPisahkan dengan koma.\nPilihan: '+allowed.join(', '),current);if(value===null)return;const roles=value.split(',').map(x=>x.trim().toUpperCase()).filter(Boolean);if(!roles.length){alert('Minimal satu peran harus dipilih.');return;}if(roles.some(x=>!allowed.includes(x))){alert('Ada peran yang tidak dikenal. Pilihan: '+allowed.join(', '));return;}if(!confirm('Simpan peran '+roles.join(', ')+' untuk '+nama+'?'))return;try{alert(await call('setPortalUserRoles',TOKEN,id,roles));await loadUsers()}catch(e){alert(e.message)}}
+async function editUserRoles(id,nama,current){const allowed=['ADMIN','TU','BENDAHARA','GURU','WALI_KELAS','WALI_SANTRI','SISWA'];const value=prompt('Atur beberapa peran untuk '+nama+'.\nPisahkan dengan koma.\nPilihan: '+allowed.join(', '),current);if(value===null)return;const roles=value.split(',').map(x=>x.trim().toUpperCase()).filter(Boolean);if(!roles.length){alert('Minimal satu peran harus dipilih.');return;}if(roles.some(x=>!allowed.includes(x))){alert('Ada peran yang tidak dikenal. Pilihan: '+allowed.join(', '));return;}if(!confirm('Simpan peran '+roles.join(', ')+' untuk '+nama+'?'))return;try{alert(await call('setPortalUserRoles',TOKEN,id,roles));await loadUsers()}catch(e){alert(e.message)}}
 async function toggleUser(id,active){const msg=active?'Aktifkan akun ini?':'Nonaktifkan akun ini? Pengguna tidak dapat login selama nonaktif.';if(!confirm(msg))return;try{const r=await call('setPortalUserActive',TOKEN,id,active);await loadUsers();document.getElementById('userMsg').textContent=r}catch(e){alert(e.message)}}
 async function resetUserPin(id,nama){const pin=prompt('Masukkan PIN baru untuk '+nama+' (6–12 digit angka):');if(pin===null)return;if(!/^\d{6,12}$/.test(pin)){alert('PIN harus 6–12 digit angka.');return}if(!confirm('Reset PIN akun '+nama+'?'))return;try{alert(await call('resetPortalUserPin',TOKEN,id,pin))}catch(e){alert(e.message)}}
 
