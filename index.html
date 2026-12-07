@@ -40,10 +40,10 @@
   <p class="muted" style="margin-top:12px">Hijau = Terisi (guru mengisi status Hadir). Merah = Kosong (status bukan Hadir atau belum ada absensi setelah 10 menit dari jam selesai). Kuning = Menunggu. Jadwal yang belum dimulai tidak dihitung kosong.</p>
 </div></div><div class="panel"><h3 id="module">Modul yang tersedia</h3><div class="cards" id="cards"></div></div>
 <div class="panel hidden" id="userAdmin"><h3>Manajemen Pengguna · ADMIN</h3><p class="muted">Daftar akun diambil langsung dari sheet PENGGUNA. PIN tidak ditampilkan.</p>
-<div class="toolbar"><input id="userSearch" placeholder="Cari nama / username..." oninput="filterUsers()"><select id="roleFilter" onchange="filterUsers()"><option value="">Semua peran</option><option>ADMIN</option><option>TU</option><option>BENDAHARA</option><option>GURU</option><option value="WALI">WALI (Wali Santri)</option><option value="WALI_KELAS">WALI KELAS</option><option>SISWA</option></select><select id="statusFilter" onchange="filterUsers()"><option value="">Semua status</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select><button class="btnlight" onclick="loadUsers()">Muat ulang</button></div>
+<div class="toolbar"><input id="userSearch" placeholder="Cari nama / username..." oninput="filterUsers()"><select id="roleFilter" onchange="filterUsers()"><option value="">Semua peran</option><option>ADMIN</option><option>TU</option><option>BENDAHARA</option><option>GURU</option><option>WALI_KELAS</option><option>WALI_SANTRI</option><option>SISWA</option></select><select id="statusFilter" onchange="filterUsers()"><option value="">Semua status</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select><button class="btnlight" onclick="loadUsers()">Muat ulang</button></div>
 <div id="userCount" class="muted">Memuat daftar pengguna...</div><div class="tablewrap"><table><thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Kode Guru</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="userRows"><tr><td colspan="6">Memuat...</td></tr></tbody></table></div>
 <div class="notice">Reset PIN hanya dilakukan oleh ADMIN. PIN baru harus 6–12 digit angka. Sampaikan PIN kepada pengguna secara pribadi.</div>
-<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3>Buat Akun Pengguna</h3><p class="muted">Khusus ADMIN. Untuk akun guru yang sudah ada, jangan dibuat ulang.</p><div class="formgrid"><label>Nama lengkap<input id="newName" placeholder="Nama pengguna"></label><label>Username<input id="newUsername" placeholder="username"></label><label>PIN awal<input id="newPin" type="password" placeholder="6–12 digit angka"></label><label>Peran<select id="newRole"><option>TU</option><option>BENDAHARA</option><option>GURU</option><option value="WALI">WALI (Wali Santri)</option><option value="WALI_KELAS">WALI KELAS</option><option>SISWA</option></select></label><label>Kode Guru (khusus guru)<input id="newKode" placeholder="Contoh: 3"></label></div><p><button onclick="createUser()">Simpan Akun</button></p><p id="userMsg" class="muted"></p>
+<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3>Buat Akun Pengguna</h3><p class="muted">Khusus ADMIN. Untuk akun guru yang sudah ada, jangan dibuat ulang.</p><div class="formgrid"><label>Nama lengkap<input id="newName" placeholder="Nama pengguna"></label><label>Username<input id="newUsername" placeholder="username"></label><label>PIN awal<input id="newPin" type="password" placeholder="6–12 digit angka"></label><label>Peran<select id="newRole"><option>TU</option><option>BENDAHARA</option><option>GURU</option><option>WALI_KELAS</option><option>WALI_SANTRI</option><option>SISWA</option></select></label><label>Kode Guru (khusus guru)<input id="newKode" placeholder="Contoh: 3"></label></div><p><button onclick="createUser()">Simpan Akun</button></p><p id="userMsg" class="muted"></p>
 </div>
 <div class="panel hidden" id="kbmPanel">
 <h3>Absensi KBM & Jurnal Mengajar</h3>
@@ -157,11 +157,11 @@
 </div>
 
 <div class="panel hidden" id="gradePanel">
-<h3>Nilai & Rapor Santri</h3><p class="muted">Guru menginput nilai sesuai penugasan mapel; Admin dapat memilih semua mapel; Walas dapat mengoreksi nilai untuk kelasnya. Input dan koreksi Ujian Syafahi hanya untuk Admin dan Wali Kelas; Guru hanya menginput mapel reguler sesuai penugasan.</p>
+<h3>Nilai & Rapor Santri</h3><p class="muted">Guru menginput nilai sesuai penugasan mapel; Admin dapat memilih semua mapel; Walas dapat mengoreksi nilai untuk kelasnya. Input dan koreksi Ujian Syafahi hanya untuk Admin dan Wali Kelas; Guru hanya menginput mapel reguler sesuai penugasan. Nilai akhir: Tugas 25%, PTS 25%, PAS 35%, Syafahi 15%. Jika mapel tidak memiliki nilai Syafahi, bobot komponen yang tersedia dinormalisasi menjadi 100%.</p>
 <div class="toolbar"><label>Kelas <select id="gradeClass" onchange="gradeClassChanged()"></select></label><label>Mata pelajaran <select id="gradeSubject" onchange="loadGradeRoster()"></select></label><label>Semester <select id="gradeSemester" onchange="loadGradeRoster();loadReport()"><option value="1">Ganjil</option><option value="2">Genap</option></select></label><button onclick="loadGradeRoster()">Muat Daftar Nilai</button></div>
-<div class="stats" id="gradeStats"></div><div class="tablewrap"><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>Tugas/Harian (beberapa nilai)</th><th>PTS (25%)</th><th>PAS (35%)</th><th>Nilai Syafahi</th><th>Nilai Akhir (25% + 25% + 35% + 15%)</th><th>Catatan</th></tr></thead><tbody id="gradeRows"><tr><td colspan="9">Pilih kelas dan mapel.</td></tr></tbody></table></div>
+<div class="stats" id="gradeStats"></div><div class="tablewrap"><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>Tugas/Harian (25%)</th><th>PTS (25%)</th><th>PAS (35%)</th><th>Syafahi (15%)</th><th>Nilai Akhir</th><th>Catatan</th></tr></thead><tbody id="gradeRows"><tr><td colspan="9">Pilih kelas dan mapel.</td></tr></tbody></table></div>
 <p><button onclick="saveGradesUi()">Simpan Nilai</button> <span id="gradeMsg" class="muted"></span></p>
-<div id="gradeReportSection"><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>Leger & Rapor Kelas</h3><p class="muted">Wali Kelas hanya dapat mencetak rapor kelas yang diampunya. Admin dan TU dapat memilih semua kelas.</p><div class="toolbar"><button class="btnlight" onclick="loadReport()">Tampilkan Leger</button><label>Santri <select id="reportStudent"></select></label><button class="btnlight" onclick="printReportUi()">Cetak Leger Kelas</button><button onclick="printStudentReportUi()">Cetak Rapor Santri</button></div><div id="reportSummary" class="muted"></div><div class="tablewrap"><table><thead id="reportHead"></thead><tbody id="reportRows"><tr><td>Belum dimuat.</td></tr></tbody></table></div></div>
+<div id="gradeReportSection"><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>Leger & Rapor Kelas</h3><div class="toolbar"><button class="btnlight" onclick="loadReport()">Tampilkan Leger</button><label>Santri <select id="reportStudent"></select></label><button class="btnlight" onclick="printReportUi()">Cetak Leger</button><button onclick="printStudentReportUi()">Cetak Rapor Santri</button></div><div id="reportSummary" class="muted"></div><div class="tablewrap"><table><thead id="reportHead"></thead><tbody id="reportRows"><tr><td>Belum dimuat.</td></tr></tbody></table></div></div>
 </div>
 
 </div></main></div></div></div>
@@ -185,10 +185,11 @@ async function call(fn,...args){
 }
 window.getPortalApiMetrics=()=>PORTAL_API_METRICS.slice();
 window.clearPortalApiMetrics=()=>{PORTAL_API_METRICS.length=0;};
-async function prosesLoginPortal(){document.getElementById('err').textContent='Memeriksa akun...';try{const r=await call('loginPortal',document.getElementById('username').value,document.getElementById('pin').value);TOKEN=r.token;/* Keep the backend session role initialized without asking the user to choose. */const chosen=String(r.user.peran||'').trim().toUpperCase();if(r.roles&&r.roles.includes(chosen)){await call('activatePortalRole',TOKEN,chosen);}DATA=await call('getPortalDashboard',TOKEN);render();document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden')}catch(e){document.getElementById('err').textContent=e.message}}
+async function prosesLoginPortal(){document.getElementById('err').textContent='Memeriksa akun...';try{const r=await call('loginPortal',document.getElementById('username').value,document.getElementById('pin').value);TOKEN=r.token;DATA=await call('getPortalDashboard',TOKEN);render();document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden')}catch(e){document.getElementById('err').textContent=e.message}}
 window.prosesLoginPortal=prosesLoginPortal;
+function portalHasRole(role){const roles=Array.isArray(DATA&&DATA.user&&DATA.user.roles)?DATA.user.roles:[DATA&&DATA.user&&DATA.user.peran];return roles.map(x=>String(x||'').trim().toUpperCase()).includes(String(role||'').trim().toUpperCase());}
 function render(){
- const u=DATA.user, role=String(u.peran||'').trim().toUpperCase();
+ const u=DATA.user, role=String(u.peran||'').trim().toUpperCase(), isWaliKelas=portalHasRole('WALI_KELAS');
  document.getElementById('userAdmin').classList.add('hidden');
  document.getElementById('app').classList.toggle('teacher-dashboard',role==='GURU');
  document.getElementById('app').classList.toggle('admin-dashboard',role==='ADMIN');
@@ -196,9 +197,9 @@ function render(){
  document.getElementById('desc').textContent=(role==='ADMIN'?'Dashboard Administrator':role==='TU'?'Dashboard Tata Usaha':role==='GURU'?'Dashboard Guru':'Dashboard Pengguna')+' · PKPPS Hidayatullah Karimun · TA 2026/2027';
  document.querySelector('#app main>.panel>h3').textContent=['ADMIN','TU','GURU'].includes(role)?'Statistik Sekolah':'Ringkasan Database';
  document.querySelector('#app main>.panel>p.muted').textContent=role==='ADMIN'?'Ringkasan operasional seluruh PKPPS. Monitoring kelas VII–XII dan aktivitas KBM tersedia di bawah ini.':role==='GURU'?'Ringkasan data operasional sekolah. Monitoring seluruh kelas VII–XII tersedia di bawah ini.':'Angka menunjukkan jumlah baris data yang sudah tersedia.';
- document.getElementById('role').textContent=role;
+ document.getElementById('role').textContent=(Array.isArray(u.roles)&&u.roles.length?u.roles:[role]).join(' + ');
  document.getElementById('who').textContent=u.username;
- document.getElementById('nav').innerHTML=DATA.menus.filter(m=>!(role==='GURU'&&['rapor wali kelas','nilai & rapor'].includes(String(m).toLowerCase()))).map(m=>`<button onclick="showModule('${m.replace(/'/g,"\'") }')">${m}</button>`).join('');
+ document.getElementById('nav').innerHTML=DATA.menus.filter(m=>!(role==='GURU'&&!isWaliKelas&&['rapor wali kelas','nilai & rapor'].includes(String(m).toLowerCase()))).map(m=>`<button onclick="showModule('${m.replace(/'/g,"\'") }')">${m}</button>`).join('');
  if(['ADMIN','TU','GURU'].includes(role)){
   document.getElementById('nav').innerHTML += '<button onclick=\"openGeneratorSoalAI()\">✦ Generator Soal AI</button>';
  }
@@ -250,7 +251,7 @@ function showModule(m){
   if(moduleName.toLowerCase()==='kelas & wali kelas' && role==='ADMIN'){classPanel.classList.remove('hidden');loadClassManagement();return;}
 
   if(role==='GURU'&&moduleName.toLowerCase()==='rapor wali kelas'){alert('Menu rapor hanya dikelola oleh Admin/TU. Guru menggunakan menu Input Nilai.');return;}
-  if(['nilai & rapor','input nilai','rapor wali kelas','nilai'].includes(moduleName.toLowerCase()) && ['ADMIN','GURU','WALI','WALI_KELAS','TU'].includes(role)){const reportSection=document.getElementById('gradeReportSection');if(reportSection)reportSection.classList.toggle('hidden',role==='GURU');if(role==='GURU')gradePanel.querySelector('h3').textContent='Input Nilai Santri';else if(role==='WALI_KELAS')gradePanel.querySelector('h3').textContent='Nilai & Rapor Kelas Wali';else gradePanel.querySelector('h3').textContent='Nilai & Rapor Santri';gradePanel.classList.remove('hidden');loadGradeModule();return;}
+  if(['nilai & rapor','input nilai','rapor wali kelas','nilai'].includes(moduleName.toLowerCase()) && (['ADMIN','GURU','WALI_SANTRI','WALI_KELAS','TU'].includes(role)||portalHasRole('WALI_KELAS'))){const reportSection=document.getElementById('gradeReportSection');if(reportSection)reportSection.classList.toggle('hidden',role==='GURU'&&!portalHasRole('WALI_KELAS'));if(role==='GURU'&&!portalHasRole('WALI_KELAS'))gradePanel.querySelector('h3').textContent='Input Nilai Santri';else gradePanel.querySelector('h3').textContent='Nilai & Rapor Santri';gradePanel.classList.remove('hidden');loadGradeModule();return;}
 
   if(moduleName.toLowerCase()==='jadwal kbm' && ['ADMIN','GURU','TU'].includes(role)){schedulePanel.classList.remove('hidden');loadPortalSchedules();return;}
 
@@ -290,11 +291,11 @@ function showModule(m){
     return;
   }
 
-  if(moduleName.toLowerCase()==='tahfidz' && ['ADMIN','GURU','WALI','SISWA','TU'].includes(role)){loadTahfidzModule();return;}
+  if(moduleName.toLowerCase()==='tahfidz' && ['ADMIN','GURU','WALI_SANTRI','SISWA','TU'].includes(role)){loadTahfidzModule();return;}
   if(moduleName.toLowerCase()==='data guru' && ['ADMIN','TU'].includes(role)){loadTeacherDirectory();return;}
   if(moduleName.toLowerCase()==='pengaturan' && role==='ADMIN'){loadPortalSettings();return;}
   if(moduleName.toLowerCase()==='data santri' && ['ADMIN','TU'].includes(role)){loadSantriDirectory();return;}
-  if(moduleName.toLowerCase()==='absensi santri' && ['ADMIN','GURU','WALI','WALI_KELAS','TU'].includes(role)){loadSantriAttendance();return;}
+  if(moduleName.toLowerCase()==='absensi santri' && ['ADMIN','GURU','WALI_KELAS','TU'].includes(role)){loadSantriAttendance();return;}
   if(moduleName.toLowerCase()==='honor guru' && ['ADMIN','BENDAHARA'].includes(role)){loadHonorModule();return;}
   cards.innerHTML=`<div class="card"><b>${escapeHtml(moduleName)}</b><p class="muted">Menu telah disiapkan. Fungsi pengelolaan dan penyimpanan data akan diintegrasikan pada tahap berikutnya.</p></div>`;
 }
@@ -410,72 +411,24 @@ async function loadGradeModule(){
 }
 function gradeClassChanged(){
  const kelas=document.getElementById('gradeClass').value;
- const role=String(DATA.user.peran||'').toUpperCase();
- const all=GRADE_SETUP.subjects||[];
-
- // Wali/Admin melihat seluruh mapel pada master MAPEL. Guru tetap dibatasi penugasan.
- const isActive=m=>String(m.status||'').trim().toLowerCase()==='aktif';
- const norm=v=>String(v||'').toLowerCase()
-   .normalize('NFD')
-   .replace(/[\u0300-\u036f]/g,'')
-   .replace(/[^a-z0-9]/g,'');
-
- // Admin dan Wali melihat semua mapel aktif.
- // Guru tetap dibatasi penugasan pada kelas yang dipilih.
+ const role=String(DATA.user.peran||'').trim().toUpperCase();
+ const roles=new Set([role,...(Array.isArray(DATA.user.roles)?DATA.user.roles:[])].map(x=>String(x||'').trim().toUpperCase()));
+ const isWali=roles.has('WALI_KELAS')||roles.has('WALI_SANTRI');
+ const assigned=(GRADE_SETUP.assignments||[]).filter(a=>a.kelas===kelas||((GRADE_SETUP.classes||[]).some(c=>c.nama===kelas&&a.kelas===c.id)));
+ // Guru murni dibatasi penugasan; akun Guru + Wali Kelas memakai akses Wali Kelas.
  let subjects=[];
- if(role==='GURU'){
-   const assigned=(GRADE_SETUP.assignments||[]).filter(a=>
-     a.kelas===kelas ||
-     (GRADE_SETUP.classes||[]).some(c=>c.nama===kelas&&a.kelas===c.id)
-   );
-   subjects=assigned
-     .map(a=>all.find(m=>m.id===a.idMapel&&isActive(m)))
-     .filter(Boolean);
- }else{
-   subjects=all;
- }
-
- // Hilangkan nama ganda; pertahankan entri pertama dari master MAPEL.
- const unique=[];
- const seenNames=new Set();
- subjects.forEach(m=>{
-   if(!m.id||!m.nama)return;
-   const key=norm(m.nama);
-   if(seenNames.has(key))return;
-   seenNames.add(key);
-   unique.push({id:m.id,nama:m.nama});
- });
-
- // Daftar khusus Syafahi untuk Admin/Wali tetap mengikuti status Aktif.
- const aliases=[
-   ['Bahasa Arab',['bahasa arab']],
-   ['Bahasa Inggris',['bahasa inggris']],
-   ['Fathul Qorib',['fathul qorib','fathul qarib']],
-   ["Ta'lim Muta'allim",["ta'lim muta'allim",'talim mutallim']],
-   ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']],
-   ['Praktek Ibadah (Fiqih)',['praktek ibadah fiqih','praktek ibadah fiqh']]
- ];
- const specialRaw=['ADMIN','WALI'].includes(role)
-   ?aliases.map(([label,keys])=>{
-      const found=all.find(m=>isActive(m)&&keys.some(k=>norm(m.nama)===norm(k)));
-      return found?{id:found.id,nama:label}:null;
-    }).filter(Boolean)
-   :[];
+ if(roles.has('GURU')&&!isWali&&!roles.has('ADMIN')) subjects=assigned.map(a=>({id:a.idMapel,nama:a.namaMapel}));
+ else subjects=GRADE_SETUP.subjects||[];
+ // Hilangkan mapel ganda berdasarkan nama (abaikan beda huruf besar/kecil, spasi, tanda baca, dan aksen).
+ const norm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+ const unique=[...new Map(subjects.filter(x=>x.id&&x.nama).map(x=>[norm(x.nama),x])).values()];
+ const aliases=[['Bahasa Arab',['bahasa arab']],['Bahasa Inggris',['bahasa inggris']],['Fathul Qorib',['fathul qorib','fathul qarib']], ["Ta'lim Muta'allim",["ta'lim muta'allim",'talim mutallim','ta’lim muta’allim']], ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']], ['Praktek Ibadah (Fiqih)',['praktek ibadah fiqih','praktek ibadah fiqh']]];
+ const all=GRADE_SETUP.subjects||[];
+ const specialRaw=[...roles].some(r=>['ADMIN','WALI_KELAS'].includes(r))?aliases.map(([label,keys])=>{const found=all.find(m=>keys.some(k=>norm(m.nama)===norm(k)));return found?{id:found.id,nama:label}:null;}).filter(Boolean):[];
  const special=[...new Map(specialRaw.map(x=>[x.id,x])).values()];
-
- const opts=
-   unique.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('')+
-   special.map(x=>`<option value="SYA::${escapeHtml(x.id)}">Ujian Syafahi — ${escapeHtml(x.nama)}</option>`).join('');
-
- const subjectEl=document.getElementById('gradeSubject');
- subjectEl.innerHTML=opts;
- if(!opts){
-   document.getElementById('gradeRows').innerHTML='<tr><td colspan="9">Tidak ada mapel aktif untuk kelas/peran ini.</td></tr>';
-   document.getElementById('gradeStats').innerHTML='';
-   return;
- }
- loadGradeRoster();
- loadReport();
+ const opts=unique.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('')+special.map(x=>`<option value="SYA::${escapeHtml(x.id)}">Ujian Syafahi — ${escapeHtml(x.nama)}</option>`).join('');
+ document.getElementById('gradeSubject').innerHTML=opts;
+ loadGradeRoster();loadReport();
 }
 async function loadGradeRoster(){
  const kelas=document.getElementById('gradeClass').value,selected=document.getElementById('gradeSubject').value,mode=selected.startsWith('SYA::')?'syafahi':'regular',id=mode==='syafahi'?selected.slice(5):selected,sem=document.getElementById('gradeSemester').value,body=document.getElementById('gradeRows');
@@ -490,7 +443,7 @@ async function saveGradesUi(){if(!GRADE_ROSTER)return;const rows=[...document.qu
  try{const r=await call('saveGradeBatch',TOKEN,{kelas:document.getElementById('gradeClass').value,idMapel,mode,semester:document.getElementById('gradeSemester').value,nilai:rows});document.getElementById('gradeMsg').textContent=r.message;await loadGradeRoster();await loadReport();}catch(e){document.getElementById('gradeMsg').textContent=e.message||String(e);}
 }
 async function loadReport(){const kelas=document.getElementById('gradeClass').value,sem=document.getElementById('gradeSemester').value;if(!kelas)return;const head=document.getElementById('reportHead'),body=document.getElementById('reportRows');body.innerHTML='<tr><td>Memuat leger...</td></tr>';
- try{GRADE_REPORT=await call('getReportData',TOKEN,kelas,sem);const subs=GRADE_REPORT.subjects||[];head.innerHTML='<tr><th>No</th><th>NIS</th><th>Nama Santri</th>'+subs.map(s=>`<th>${escapeHtml(s.nama)}</th>`).join('')+'<th>Rata-rata</th></tr>';body.innerHTML=GRADE_REPORT.students.length?GRADE_REPORT.students.map((s,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(s.nis)}</td><td>${escapeHtml(s.nama)}</td>${s.subjects.map(x=>`<td><div><b>${escapeHtml(x.akhir)}</b></div><small>Syafahi: ${escapeHtml(x.syafahi)}</small></td>`).join('')}<td><b>${escapeHtml(s.average)}</b></td></tr>`).join(''):'<tr><td colspan="'+(subs.length+4)+'">Belum ada santri atau penugasan mapel.</td></tr>';document.getElementById('reportSummary').textContent=`Kelas ${kelas} · Semester ${sem==='1'?'Ganjil':'Genap'} · TA ${GRADE_REPORT.tahun} · Wali kelas: ${GRADE_REPORT.wali||'-'}`;document.getElementById('reportStudent').innerHTML=GRADE_REPORT.students.map(s=>`<option value="${escapeHtml(s.nis)}">${escapeHtml(s.nama)}</option>`).join('');
+ try{GRADE_REPORT=await call('getReportData',TOKEN,kelas,sem);const subs=GRADE_REPORT.subjects||[];head.innerHTML='<tr><th>No</th><th>NIS</th><th>Nama Santri</th>'+subs.map(s=>`<th>${escapeHtml(s.nama)}</th>`).join('')+'<th>Rata-rata</th></tr>';body.innerHTML=GRADE_REPORT.students.length?GRADE_REPORT.students.map((s,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(s.nis)}</td><td>${escapeHtml(s.nama)}</td>${s.subjects.map(x=>`<td>${escapeHtml(x.akhir)}</td>`).join('')}<td><b>${escapeHtml(s.average)}</b></td></tr>`).join(''):'<tr><td colspan="'+(subs.length+4)+'">Belum ada santri atau penugasan mapel.</td></tr>';document.getElementById('reportSummary').textContent=`Kelas ${kelas} · Semester ${sem==='1'?'Ganjil':'Genap'} · TA ${GRADE_REPORT.tahun} · Wali kelas: ${GRADE_REPORT.wali||'-'}`;document.getElementById('reportStudent').innerHTML=GRADE_REPORT.students.map(s=>`<option value="${escapeHtml(s.nis)}">${escapeHtml(s.nama)}</option>`).join('');
  }catch(e){body.innerHTML=`<tr><td class="error">${escapeHtml(e.message||e)}</td></tr>`;}
 }
 
@@ -641,7 +594,7 @@ function printReportUi(){
  if(!GRADE_REPORT){alert('Tampilkan leger terlebih dahulu.');return;}
  const w=window.open('','_blank');if(!w){alert('Izinkan pop-up untuk mencetak leger.');return;}
  const r=GRADE_REPORT,subs=r.subjects||[];
- w.document.write(`<html lang="id"><head><meta charset="utf-8"><title>Leger ${escapeHtml(r.kelas.nama)}</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:10px}h2,p{text-align:center;margin:4px}.ar{font-family:"Times New Roman",serif}table{border-collapse:collapse;width:100%;font-size:9px}th,td{border:1px solid #333;padding:4px;text-align:center}td:nth-child(3){text-align:left}th{background:#eee}</style></head><body><h2>KEMENTERIAN AGAMA REPUBLIK INDONESIA<br>PONDOK PESANTREN SALAFIYAH HIDAYATULLAH KARIMUN</h2><p><span class="ar" dir="rtl">كَشْفُ الدَّرَجَاتِ</span> / LEGER NILAI SANTRI<br>Kelas ${escapeHtml(r.kelas.nama)} · Semester ${r.semester==='1'?'Ganjil':'Genap'} · TA ${escapeHtml(r.tahun)}</p><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri / اسم الطالب</th>${subs.map(s=>`<th>${escapeHtml(s.nama)}<br><span class="ar" dir="rtl">${escapeHtml(s.arab||'')}</span></th>`).join('')}<th>Rata-rata<br>المعدل</th><th>Peringkat<br>الترتيب</th></tr></thead><tbody>${r.students.map((s,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(s.nis)}</td><td>${escapeHtml(s.nama)}</td>${s.subjects.map(x=>`<td><div><b>${escapeHtml(x.akhir)}</b></div><small>Syafahi: ${escapeHtml(x.syafahi)}</small></td>`).join('')}<td>${escapeHtml(s.average)}</td><td>${escapeHtml(s.peringkat)}</td></tr>`).join('')}</tbody></table><p style="text-align:right;margin-top:25px">Wali Kelas / ولي الفصل<br><br><br>${escapeHtml(r.wali||'')}</p><script>window.onload=()=>window.print()<\\/script></body></html>`);w.document.close();
+ w.document.write(`<html lang="id"><head><meta charset="utf-8"><title>Leger ${escapeHtml(r.kelas.nama)}</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:10px}h2,p{text-align:center;margin:4px}.ar{font-family:"Times New Roman",serif}table{border-collapse:collapse;width:100%;font-size:9px}th,td{border:1px solid #333;padding:4px;text-align:center}td:nth-child(3){text-align:left}th{background:#eee}</style></head><body><h2>KEMENTERIAN AGAMA REPUBLIK INDONESIA<br>PONDOK PESANTREN SALAFIYAH HIDAYATULLAH KARIMUN</h2><p><span class="ar" dir="rtl">كَشْفُ الدَّرَجَاتِ</span> / LEGER NILAI SANTRI<br>Kelas ${escapeHtml(r.kelas.nama)} · Semester ${r.semester==='1'?'Ganjil':'Genap'} · TA ${escapeHtml(r.tahun)}</p><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri / اسم الطالب</th>${subs.map(s=>`<th>${escapeHtml(s.nama)}<br><span class="ar" dir="rtl">${escapeHtml(s.arab||'')}</span></th>`).join('')}<th>Rata-rata<br>المعدل</th><th>Peringkat<br>الترتيب</th></tr></thead><tbody>${r.students.map((s,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(s.nis)}</td><td>${escapeHtml(s.nama)}</td>${s.subjects.map(x=>`<td>${escapeHtml(x.akhir)}</td>`).join('')}<td>${escapeHtml(s.average)}</td><td>${escapeHtml(s.peringkat)}</td></tr>`).join('')}</tbody></table><p style="text-align:right;margin-top:25px">Wali Kelas / ولي الفصل<br><br><br>${escapeHtml(r.wali||'')}</p><script>window.onload=()=>window.print()<\\/script></body></html>`);w.document.close();
 }
 
 async function loadUsers(){const body=document.getElementById('userRows');body.innerHTML='<tr><td colspan="6">Memuat data...</td></tr>';try{USERS=await call('getPortalUsers',TOKEN);filterUsers()}catch(e){body.innerHTML=`<tr><td colspan="6" class="error">${escapeHtml(e.message)}</td></tr>`}}
@@ -661,7 +614,7 @@ function filterUsers(){
   return `<tr><td>${escapeHtml(u.nama)}</td><td>${escapeHtml(u.username)}</td><td>${escapeHtml(roles)}</td><td>${escapeHtml(u.kodeGuru||'-')}</td><td><span class="${u.aktif?'ok':'error'}">${u.aktif?'Aktif':'Nonaktif'}</span></td><td><button class="btnsmall btnlight" onclick="editUserRoles('${jsq(u.id)}','${jsq(u.nama)}','${jsq(roles)}')">Atur Peran</button> <button class="btnsmall btnlight" onclick="toggleUser('${jsq(u.id)}',${!u.aktif})">${u.aktif?'Nonaktifkan':'Aktifkan'}</button> <button class="btnsmall" onclick="resetUserPin('${jsq(u.id)}','${jsq(u.nama)}')">Reset PIN</button> <button class="btnsmall" style="background:#b42318" onclick="deleteUser('${jsq(u.id)}','${jsq(u.nama)}','${jsq(roles)}')">Hapus</button></td></tr>`;
  }).join(''):'<tr><td colspan="6">Tidak ada akun yang cocok.</td></tr>';
 }
-async function editUserRoles(id,nama,current){const allowed=['ADMIN','TU','BENDAHARA','GURU','WALI','WALI_KELAS','SISWA'];const value=prompt('Atur beberapa peran untuk '+nama+'.\nPisahkan dengan koma.\nPilihan: '+allowed.join(', '),current);if(value===null)return;const roles=value.split(',').map(x=>x.trim().toUpperCase()).filter(Boolean);if(!roles.length){alert('Minimal satu peran harus dipilih.');return;}if(roles.some(x=>!allowed.includes(x))){alert('Ada peran yang tidak dikenal. Pilihan: '+allowed.join(', '));return;}if(!confirm('Simpan peran '+roles.join(', ')+' untuk '+nama+'?'))return;try{alert(await call('setPortalUserRoles',TOKEN,id,roles));await loadUsers()}catch(e){alert(e.message)}}
+async function editUserRoles(id,nama,current){const allowed=['ADMIN','TU','BENDAHARA','GURU','WALI_KELAS','WALI_SANTRI','SISWA'];const value=prompt('Atur beberapa peran untuk '+nama+'.\nPisahkan dengan koma.\nPilihan: '+allowed.join(', '),current);if(value===null)return;const roles=value.split(',').map(x=>x.trim().toUpperCase()).filter(Boolean);if(!roles.length){alert('Minimal satu peran harus dipilih.');return;}if(roles.some(x=>!allowed.includes(x))){alert('Ada peran yang tidak dikenal. Pilihan: '+allowed.join(', '));return;}if(!confirm('Simpan peran '+roles.join(', ')+' untuk '+nama+'?'))return;try{alert(await call('setPortalUserRoles',TOKEN,id,roles));await loadUsers()}catch(e){alert(e.message)}}
 async function toggleUser(id,active){const msg=active?'Aktifkan akun ini?':'Nonaktifkan akun ini? Pengguna tidak dapat login selama nonaktif.';if(!confirm(msg))return;try{const r=await call('setPortalUserActive',TOKEN,id,active);await loadUsers();document.getElementById('userMsg').textContent=r}catch(e){alert(e.message)}}
 async function resetUserPin(id,nama){const pin=prompt('Masukkan PIN baru untuk '+nama+' (6–12 digit angka):');if(pin===null)return;if(!/^\d{6,12}$/.test(pin)){alert('PIN harus 6–12 digit angka.');return}if(!confirm('Reset PIN akun '+nama+'?'))return;try{alert(await call('resetPortalUserPin',TOKEN,id,pin))}catch(e){alert(e.message)}}
 
@@ -1170,14 +1123,17 @@ function jsq(v){return String(v??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
 
 async function createUser(){if(!DATA||DATA.user.peran!=='ADMIN'){document.getElementById('userMsg').textContent='Akses ditolak. Hanya ADMIN yang dapat membuat akun.';return}const d={nama:document.getElementById('newName').value,username:document.getElementById('newUsername').value,pin:document.getElementById('newPin').value,peran:document.getElementById('newRole').value,kodeGuru:document.getElementById('newKode').value};try{document.getElementById('userMsg').textContent=await call('createPortalUser',TOKEN,d);['newName','newUsername','newPin','newKode'].forEach(id=>document.getElementById(id).value='');await loadUsers()}catch(e){document.getElementById('userMsg').textContent=e.message}}
 function openGeneratorSoalAI(){
- // Buka langsung deployment Generator Soal AI yang sudah dikonfirmasi pengguna.
- // Parameter page=generator meminta doGet menampilkan GeneratorSoal.html.
- const baseUrl='https://script.google.com/macros/s/AKfycbyMWicFW7f9UfT7lnOsOD7xWx6JWxOgOQHX48FlXiQ2reMmgaY2fDK7UxMYumOx7bLrOw/exec';
- const target=baseUrl+'?page=generator&token='+encodeURIComponent(TOKEN);
- const win=window.open(target,'_blank');
+ // Buka tab kosong secara langsung agar tidak diblokir browser sebagai pop-up.
+ const win=window.open('about:blank','_blank');
  if(!win){
    alert('Izinkan pop-up untuk membuka Generator Soal AI.');
+   return;
  }
+ win.document.write('<!doctype html><title>Memuat Generator Soal AI...</title><p style="font-family:Arial;padding:24px">Menghubungkan ke Generator Soal AI...</p>');
+ call('getPortalWebAppUrl').then(function(baseUrl){
+   if(!baseUrl){win.close();alert('URL Web App tidak ditemukan. Periksa deployment Apps Script.');return;}
+   win.location.href=baseUrl+'?page=generator&token='+encodeURIComponent(TOKEN);
+ }).catch(function(err){win.close();alert('Gagal mengambil URL Web App: '+(err&&err.message?err.message:err));});
 }
 
 /* ===== MODUL TAHFIDZ PORTAL V1.0 ===== */
