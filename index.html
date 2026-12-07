@@ -40,10 +40,10 @@
   <p class="muted" style="margin-top:12px">Hijau = Terisi (guru mengisi status Hadir). Merah = Kosong (status bukan Hadir atau belum ada absensi setelah 10 menit dari jam selesai). Kuning = Menunggu. Jadwal yang belum dimulai tidak dihitung kosong.</p>
 </div></div><div class="panel"><h3 id="module">Modul yang tersedia</h3><div class="cards" id="cards"></div></div>
 <div class="panel hidden" id="userAdmin"><h3>Manajemen Pengguna · ADMIN</h3><p class="muted">Daftar akun diambil langsung dari sheet PENGGUNA. PIN tidak ditampilkan.</p>
-<div class="toolbar"><input id="userSearch" placeholder="Cari nama / username..." oninput="filterUsers()"><select id="roleFilter" onchange="filterUsers()"><option value="">Semua peran</option><option>ADMIN</option><option>TU</option><option>BENDAHARA</option><option>GURU</option><option>WALI</option><option>SISWA</option></select><select id="statusFilter" onchange="filterUsers()"><option value="">Semua status</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select><button class="btnlight" onclick="loadUsers()">Muat ulang</button></div>
+<div class="toolbar"><input id="userSearch" placeholder="Cari nama / username..." oninput="filterUsers()"><select id="roleFilter" onchange="filterUsers()"><option value="">Semua peran</option><option>ADMIN</option><option>TU</option><option>BENDAHARA</option><option>GURU</option><option>WALI</option><option>WALI_KELAS</option><option>SISWA</option></select><select id="statusFilter" onchange="filterUsers()"><option value="">Semua status</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select><button class="btnlight" onclick="loadUsers()">Muat ulang</button></div>
 <div id="userCount" class="muted">Memuat daftar pengguna...</div><div class="tablewrap"><table><thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Kode Guru</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="userRows"><tr><td colspan="6">Memuat...</td></tr></tbody></table></div>
 <div class="notice">Reset PIN hanya dilakukan oleh ADMIN. PIN baru harus 6–12 digit angka. Sampaikan PIN kepada pengguna secara pribadi.</div>
-<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3>Buat Akun Pengguna</h3><p class="muted">Khusus ADMIN. Untuk akun guru yang sudah ada, jangan dibuat ulang.</p><div class="formgrid"><label>Nama lengkap<input id="newName" placeholder="Nama pengguna"></label><label>Username<input id="newUsername" placeholder="username"></label><label>PIN awal<input id="newPin" type="password" placeholder="6–12 digit angka"></label><label>Peran<select id="newRole"><option>TU</option><option>BENDAHARA</option><option>GURU</option><option>WALI</option><option>SISWA</option></select></label><label>Kode Guru (khusus guru)<input id="newKode" placeholder="Contoh: 3"></label></div><p><button onclick="createUser()">Simpan Akun</button></p><p id="userMsg" class="muted"></p>
+<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3>Buat Akun Pengguna</h3><p class="muted">Khusus ADMIN. Untuk akun guru yang sudah ada, jangan dibuat ulang.</p><div class="formgrid"><label>Nama lengkap<input id="newName" placeholder="Nama pengguna"></label><label>Username<input id="newUsername" placeholder="username"></label><label>PIN awal<input id="newPin" type="password" placeholder="6–12 digit angka"></label><label>Peran<select id="newRole"><option>TU</option><option>BENDAHARA</option><option>GURU</option><option>WALI</option><option>WALI_KELAS</option><option>SISWA</option></select></label><label>Kode Guru (khusus guru)<input id="newKode" placeholder="Contoh: 3"></label></div><p><button onclick="createUser()">Simpan Akun</button></p><p id="userMsg" class="muted"></p>
 </div>
 <div class="panel hidden" id="kbmPanel">
 <h3>Absensi KBM & Jurnal Mengajar</h3>
@@ -194,7 +194,7 @@ async function prosesLoginPortal(){
   const roles=Array.isArray(r.roles)?r.roles.map(x=>String(x||'').trim().toUpperCase()):[];
   // Akun dengan peran WALI otomatis masuk sebagai WALI agar modul Nilai & Rapor
   // dan hak cetak rapor kelas tersedia. Tidak ada dialog pemilihan peran saat login.
-  const chosen=(roles.includes('WALI')||roles.includes('WALI_KELAS'))?'WALI':String(r.user.peran||'').trim().toUpperCase();
+  const chosen=roles.includes('WALI')?'WALI':String(r.user.peran||'').trim().toUpperCase();
   if(roles.length>1){
    if(!roles.includes(chosen))throw new Error('Peran utama akun tidak terdaftar.');
    await call('activatePortalRole',TOKEN,chosen);
@@ -219,7 +219,10 @@ function render(){
  document.querySelector('#app main>.panel>p.muted').textContent=role==='ADMIN'?'Ringkasan operasional seluruh PKPPS. Monitoring kelas VII–XII dan aktivitas KBM tersedia di bawah ini.':role==='GURU'?'Ringkasan data operasional sekolah. Monitoring seluruh kelas VII–XII tersedia di bawah ini.':'Angka menunjukkan jumlah baris data yang sudah tersedia.';
  document.getElementById('role').textContent=role;
  document.getElementById('who').textContent=u.username;
- document.getElementById('nav').innerHTML=DATA.menus.filter(m=>!(role==='GURU'&&['rapor wali kelas','nilai & rapor'].includes(String(m).toLowerCase()))).map(m=>`<button onclick="showModule('${m.replace(/'/g,"\'") }')">${m}</button>`).join('');
+ document.getElementById('nav').innerHTML=DATA.menus.map(m=>`<button onclick="showModule('${m.replace(/'/g,"\'") }')">${m}</button>`).join('');
+ if(role==='GURU' && DATA.user.isWaliKelas && !DATA.menus.some(m=>String(m).toLowerCase()==='nilai & rapor')){
+  document.getElementById('nav').innerHTML += `<button onclick="showModule('Nilai & Rapor')">Nilai & Rapor</button>`;
+ }
  if(['ADMIN','TU','GURU'].includes(role)){
   document.getElementById('nav').innerHTML += '<button onclick=\"openGeneratorSoalAI()\">✦ Generator Soal AI</button>';
  }
@@ -270,8 +273,12 @@ function showModule(m){
   if(moduleName.toLowerCase()==='ppdb' && ['ADMIN','TU'].includes(role)){ppdbPanel.classList.remove('hidden');loadPpdbAdmin();return;}
   if(moduleName.toLowerCase()==='kelas & wali kelas' && role==='ADMIN'){classPanel.classList.remove('hidden');loadClassManagement();return;}
 
-  if(role==='GURU'&&moduleName.toLowerCase()==='rapor wali kelas'){alert('Menu rapor hanya dikelola oleh Admin/TU. Guru menggunakan menu Input Nilai.');return;}
-  if(['nilai & rapor','input nilai','rapor wali kelas','nilai'].includes(moduleName.toLowerCase()) && ['ADMIN','GURU','WALI','TU'].includes(role)){const reportSection=document.getElementById('gradeReportSection');if(reportSection)reportSection.classList.toggle('hidden',role==='GURU');if(role==='GURU')gradePanel.querySelector('h3').textContent='Input Nilai Santri';else gradePanel.querySelector('h3').textContent='Nilai & Rapor Santri';gradePanel.classList.remove('hidden');loadGradeModule();return;}
+  if(role==='GURU'&&moduleName.toLowerCase()==='rapor wali kelas'&&!DATA.user.isWaliKelas){alert('Menu rapor hanya tersedia untuk guru yang ditetapkan sebagai Wali Kelas.');return;}
+  if(['nilai & rapor','input nilai','rapor wali kelas','nilai'].includes(moduleName.toLowerCase()) && ['ADMIN','GURU','WALI','TU'].includes(role)){
+   const canPrint=role!=='GURU'||!!DATA.user.isWaliKelas;
+   const reportSection=document.getElementById('gradeReportSection');if(reportSection)reportSection.classList.toggle('hidden',!canPrint);
+   gradePanel.querySelector('h3').textContent=canPrint?'Nilai & Rapor Santri':'Input Nilai Santri';gradePanel.classList.remove('hidden');loadGradeModule();return;
+  }
 
   if(moduleName.toLowerCase()==='jadwal kbm' && ['ADMIN','GURU','TU'].includes(role)){schedulePanel.classList.remove('hidden');loadPortalSchedules();return;}
 
@@ -682,7 +689,7 @@ function filterUsers(){
   return `<tr><td>${escapeHtml(u.nama)}</td><td>${escapeHtml(u.username)}</td><td>${escapeHtml(roles)}</td><td>${escapeHtml(u.kodeGuru||'-')}</td><td><span class="${u.aktif?'ok':'error'}">${u.aktif?'Aktif':'Nonaktif'}</span></td><td><button class="btnsmall btnlight" onclick="editUserRoles('${jsq(u.id)}','${jsq(u.nama)}','${jsq(roles)}')">Atur Peran</button> <button class="btnsmall btnlight" onclick="toggleUser('${jsq(u.id)}',${!u.aktif})">${u.aktif?'Nonaktifkan':'Aktifkan'}</button> <button class="btnsmall" onclick="resetUserPin('${jsq(u.id)}','${jsq(u.nama)}')">Reset PIN</button> <button class="btnsmall" style="background:#b42318" onclick="deleteUser('${jsq(u.id)}','${jsq(u.nama)}','${jsq(roles)}')">Hapus</button></td></tr>`;
  }).join(''):'<tr><td colspan="6">Tidak ada akun yang cocok.</td></tr>';
 }
-async function editUserRoles(id,nama,current){const allowed=['ADMIN','TU','BENDAHARA','GURU','WALI','SISWA'];const value=prompt('Atur beberapa peran untuk '+nama+'.\nPisahkan dengan koma.\nPilihan: '+allowed.join(', '),current);if(value===null)return;const roles=value.split(',').map(x=>x.trim().toUpperCase()).filter(Boolean);if(!roles.length){alert('Minimal satu peran harus dipilih.');return;}if(roles.some(x=>!allowed.includes(x))){alert('Ada peran yang tidak dikenal. Pilihan: '+allowed.join(', '));return;}if(!confirm('Simpan peran '+roles.join(', ')+' untuk '+nama+'?'))return;try{alert(await call('setPortalUserRoles',TOKEN,id,roles));await loadUsers()}catch(e){alert(e.message)}}
+async function editUserRoles(id,nama,current){const allowed=['ADMIN','TU','BENDAHARA','GURU','WALI','WALI_KELAS','SISWA'];const value=prompt('Atur beberapa peran untuk '+nama+'.\nPisahkan dengan koma.\nPilihan: '+allowed.join(', '),current);if(value===null)return;const roles=value.split(',').map(x=>x.trim().toUpperCase()).filter(Boolean);if(!roles.length){alert('Minimal satu peran harus dipilih.');return;}if(roles.some(x=>!allowed.includes(x))){alert('Ada peran yang tidak dikenal. Pilihan: '+allowed.join(', '));return;}if(!confirm('Simpan peran '+roles.join(', ')+' untuk '+nama+'?'))return;try{alert(await call('setPortalUserRoles',TOKEN,id,roles));await loadUsers()}catch(e){alert(e.message)}}
 async function toggleUser(id,active){const msg=active?'Aktifkan akun ini?':'Nonaktifkan akun ini? Pengguna tidak dapat login selama nonaktif.';if(!confirm(msg))return;try{const r=await call('setPortalUserActive',TOKEN,id,active);await loadUsers();document.getElementById('userMsg').textContent=r}catch(e){alert(e.message)}}
 async function resetUserPin(id,nama){const pin=prompt('Masukkan PIN baru untuk '+nama+' (6–12 digit angka):');if(pin===null)return;if(!/^\d{6,12}$/.test(pin)){alert('PIN harus 6–12 digit angka.');return}if(!confirm('Reset PIN akun '+nama+'?'))return;try{alert(await call('resetPortalUserPin',TOKEN,id,pin))}catch(e){alert(e.message)}}
 
