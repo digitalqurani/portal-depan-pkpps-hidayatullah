@@ -409,22 +409,74 @@ async function loadGradeModule(){
  }catch(e){msg.textContent=e.message||String(e);}
 }
 function gradeClassChanged(){
- const kelas=document.getElementById('gradeClass').value;const role=String(DATA.user.peran||'').toUpperCase();
- const assigned=(GRADE_SETUP.assignments||[]).filter(a=>a.kelas===kelas||((GRADE_SETUP.classes||[]).some(c=>c.nama===kelas&&a.kelas===c.id)));
- // Admin dan Walas dapat memilih semua mapel master; Guru tetap mengikuti penugasan reguler.
- let subjects=[];
- if(role==='GURU') subjects=assigned.map(a=>({id:a.idMapel,nama:a.namaMapel}));
- else subjects=GRADE_SETUP.subjects||[];
- // Hilangkan mapel ganda berdasarkan nama (abaikan beda huruf besar/kecil, spasi, tanda baca, dan aksen).
- const norm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
- const unique=[...new Map(subjects.filter(x=>x.id&&x.nama).map(x=>[norm(x.nama),x])).values()];
- const aliases=[['Bahasa Arab',['bahasa arab']],['Bahasa Inggris',['bahasa inggris']],['Fathul Qorib',['fathul qorib','fathul qarib']], ["Ta'lim Muta'allim",["ta'lim muta'allim",'talim mutallim','ta’lim muta’allim']], ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']], ['Praktek Ibadah (Fiqih)',['praktek ibadah fiqih','praktek ibadah fiqh']]];
+ const kelas=document.getElementById('gradeClass').value;
+ const role=String(DATA.user.peran||'').toUpperCase();
  const all=GRADE_SETUP.subjects||[];
- const specialRaw=['ADMIN','WALI'].includes(role)?aliases.map(([label,keys])=>{const found=all.find(m=>keys.some(k=>norm(m.nama)===norm(k)));return found?{id:found.id,nama:label}:null;}).filter(Boolean):[];
+
+ // Hanya mapel dengan status Aktif yang ditampilkan.
+ const isActive=m=>String(m.status||'').trim().toLowerCase()==='aktif';
+ const norm=v=>String(v||'').toLowerCase()
+   .normalize('NFD')
+   .replace(/[\u0300-\u036f]/g,'')
+   .replace(/[^a-z0-9]/g,'');
+
+ // Admin dan Wali melihat semua mapel aktif.
+ // Guru tetap dibatasi penugasan pada kelas yang dipilih.
+ let subjects=[];
+ if(role==='GURU'){
+   const assigned=(GRADE_SETUP.assignments||[]).filter(a=>
+     a.kelas===kelas ||
+     (GRADE_SETUP.classes||[]).some(c=>c.nama===kelas&&a.kelas===c.id)
+   );
+   subjects=assigned
+     .map(a=>all.find(m=>m.id===a.idMapel&&isActive(m)))
+     .filter(Boolean);
+ }else{
+   subjects=all.filter(isActive);
+ }
+
+ // Hilangkan nama ganda. Karena mapel Nonaktif sudah disaring,
+ // ID pertama dari mapel Aktif dengan nama tersebut yang dipakai.
+ const unique=[];
+ const seenNames=new Set();
+ subjects.forEach(m=>{
+   if(!m.id||!m.nama)return;
+   const key=norm(m.nama);
+   if(seenNames.has(key))return;
+   seenNames.add(key);
+   unique.push({id:m.id,nama:m.nama});
+ });
+
+ // Daftar khusus Syafahi untuk Admin/Wali, hanya mapel Aktif.
+ const aliases=[
+   ['Bahasa Arab',['bahasa arab']],
+   ['Bahasa Inggris',['bahasa inggris']],
+   ['Fathul Qorib',['fathul qorib','fathul qarib']],
+   ["Ta'lim Muta'allim",["ta'lim muta'allim",'talim mutallim']],
+   ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']],
+   ['Praktek Ibadah (Fiqih)',['praktek ibadah fiqih','praktek ibadah fiqh']]
+ ];
+ const specialRaw=['ADMIN','WALI'].includes(role)
+   ?aliases.map(([label,keys])=>{
+      const found=all.find(m=>isActive(m)&&keys.some(k=>norm(m.nama)===norm(k)));
+      return found?{id:found.id,nama:label}:null;
+    }).filter(Boolean)
+   :[];
  const special=[...new Map(specialRaw.map(x=>[x.id,x])).values()];
- const opts=unique.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('')+special.map(x=>`<option value="SYA::${escapeHtml(x.id)}">Ujian Syafahi — ${escapeHtml(x.nama)}</option>`).join('');
- document.getElementById('gradeSubject').innerHTML=opts;
- loadGradeRoster();loadReport();
+
+ const opts=
+   unique.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('')+
+   special.map(x=>`<option value="SYA::${escapeHtml(x.id)}">Ujian Syafahi — ${escapeHtml(x.nama)}</option>`).join('');
+
+ const subjectEl=document.getElementById('gradeSubject');
+ subjectEl.innerHTML=opts;
+ if(!opts){
+   document.getElementById('gradeRows').innerHTML='<tr><td colspan="9">Tidak ada mapel aktif untuk kelas/peran ini.</td></tr>';
+   document.getElementById('gradeStats').innerHTML='';
+   return;
+ }
+ loadGradeRoster();
+ loadReport();
 }
 async function loadGradeRoster(){
  const kelas=document.getElementById('gradeClass').value,selected=document.getElementById('gradeSubject').value,mode=selected.startsWith('SYA::')?'syafahi':'regular',id=mode==='syafahi'?selected.slice(5):selected,sem=document.getElementById('gradeSemester').value,body=document.getElementById('gradeRows');
