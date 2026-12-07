@@ -410,18 +410,21 @@ async function loadGradeModule(){
  }catch(e){msg.textContent=e.message||String(e);}
 }
 function gradeClassChanged(){
- const kelas=document.getElementById('gradeClass').value;const role=String(DATA.user.peran||'').toUpperCase();
+ const kelas=document.getElementById('gradeClass').value;
+ const role=String(DATA.user.peran||'').trim().toUpperCase();
+ const roles=new Set([role,...(Array.isArray(DATA.user.roles)?DATA.user.roles:[])].map(x=>String(x||'').trim().toUpperCase()));
+ const isWali=roles.has('WALI_KELAS')||roles.has('WALI');
  const assigned=(GRADE_SETUP.assignments||[]).filter(a=>a.kelas===kelas||((GRADE_SETUP.classes||[]).some(c=>c.nama===kelas&&a.kelas===c.id)));
- // Admin dan Walas dapat memilih semua mapel master; Guru tetap mengikuti penugasan reguler.
+ // Guru murni dibatasi penugasan; akun Guru + Wali Kelas memakai akses Wali Kelas.
  let subjects=[];
- if(role==='GURU') subjects=assigned.map(a=>({id:a.idMapel,nama:a.namaMapel}));
+ if(roles.has('GURU')&&!isWali&&!roles.has('ADMIN')) subjects=assigned.map(a=>({id:a.idMapel,nama:a.namaMapel}));
  else subjects=GRADE_SETUP.subjects||[];
  // Hilangkan mapel ganda berdasarkan nama (abaikan beda huruf besar/kecil, spasi, tanda baca, dan aksen).
  const norm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
  const unique=[...new Map(subjects.filter(x=>x.id&&x.nama).map(x=>[norm(x.nama),x])).values()];
  const aliases=[['Bahasa Arab',['bahasa arab']],['Bahasa Inggris',['bahasa inggris']],['Fathul Qorib',['fathul qorib','fathul qarib']], ["Ta'lim Muta'allim",["ta'lim muta'allim",'talim mutallim','ta’lim muta’allim']], ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']], ['Praktek Ibadah (Fiqih)',['praktek ibadah fiqih','praktek ibadah fiqh']]];
  const all=GRADE_SETUP.subjects||[];
- const specialRaw=['ADMIN','WALI'].includes(role)?aliases.map(([label,keys])=>{const found=all.find(m=>keys.some(k=>norm(m.nama)===norm(k)));return found?{id:found.id,nama:label}:null;}).filter(Boolean):[];
+ const specialRaw=[...roles].some(r=>['ADMIN','WALI','WALI_KELAS'].includes(r))?aliases.map(([label,keys])=>{const found=all.find(m=>keys.some(k=>norm(m.nama)===norm(k)));return found?{id:found.id,nama:label}:null;}).filter(Boolean):[];
  const special=[...new Map(specialRaw.map(x=>[x.id,x])).values()];
  const opts=unique.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('')+special.map(x=>`<option value="SYA::${escapeHtml(x.id)}">Ujian Syafahi — ${escapeHtml(x.nama)}</option>`).join('');
  document.getElementById('gradeSubject').innerHTML=opts;
