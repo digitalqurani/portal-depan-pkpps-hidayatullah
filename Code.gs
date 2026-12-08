@@ -2085,8 +2085,11 @@ function getGradeRoster(token, kelas, idMapel, semester, mode){
 function gradeNormalizeSubject_(name){return String(name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'');}
 function gradeIsSyafahiSubject_(name){
   const n=gradeNormalizeSubject_(name);
-  // Hanya enam mapel yang secara eksplisit ditetapkan sebagai Ujian Syafahi.
-  return ['bahasaarab','bahasainggris','fathulqorib','fathulqarib','taalimutaallim','talimmutaallim','tahfidzulquran','tahfizulquran'].includes(n);
+  // Daftar mapel Syafahi. Fiqih dikenali juga jika nama master
+  // berbentuk 'Praktek Ibadah (Fiqih)', 'Fikih', atau 'Fiqh'.
+  const exact = ['bahasaarab','bahasainggris','fathulqorib','fathulqarib',
+    'taalimutaallim','talimmutaallim','tahfidzulquran','tahfizulquran'];
+  return exact.includes(n) || /(?:fiqih|fikih|fiqh)/.test(n);
 }
 function saveGradeBatch(token, payload){
   const u=gradeSession_(token); payload=payload||{};
