@@ -2064,7 +2064,7 @@ function getGradeRoster(token, kelas, idMapel, semester, mode){
     throw new Error('Mata pelajaran ini berstatus Nonaktif atau belum memiliki status Aktif. Input/koreksi nilai tidak diizinkan.');
   }
   const role=String(u.peran||'').toUpperCase();
-  const isSyafahi=String(subject.syafahi||'').trim().toLowerCase()==='ya';
+  const isSyafahi=['ya','yes','true','1','aktif'].includes(String(subject.syafahi||'').trim().toLowerCase());
   if(mode==='syafahi'&&!isSyafahi)throw new Error('Mapel ini tidak termasuk daftar Ujian Syafahi.');
   const isAdminOrTU=portalHasRole_(u,['ADMIN','TU']);
   const userTeacherCode=normalizeCode_(u.kodeGuru||u.kode||'');
