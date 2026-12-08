@@ -1227,6 +1227,33 @@ function getSantriDirectory(token){
   return values.slice(1).filter(r=>r[c.nama]).map(r=>({nis:c.nis>=0?String(r[c.nis]||''):'',nama:String(r[c.nama]||''),gender:c.gender>=0?String(r[c.gender]||''):'',kelas:c.kelas>=0?String(r[c.kelas]||''):'',jenjang:c.jenjang>=0?String(r[c.jenjang]||''):'',status:c.status>=0?String(r[c.status]||''):'Aktif'}));
 }
 
+function updateSantriDirectory(token, originalNis, data){
+  const u=getPortalSession_(token);
+  if(!portalHasRole_(u,['ADMIN','TU'])) throw new Error('Akses ubah Data Santri hanya untuk ADMIN/TU.');
+  data=data||{};
+  const oldNis=String(originalNis||'').trim();
+  const newNis=String(data.nis||'').trim();
+  const nama=String(data.nama||'').trim();
+  const kelas=String(data.kelas||'').trim();
+  if(!oldNis||!newNis||!nama||!kelas) throw new Error('NIS, Nama Santri, dan Kelas wajib diisi.');
+  const ss=SpreadsheetApp.getActive();
+  const sh=ss.getSheetByName('SANTRI')||ss.getSheetByName('SISWA');
+  if(!sh||sh.getLastRow()<2) throw new Error('Sheet SANTRI/SISWA tidak tersedia atau kosong.');
+  const values=sh.getDataRange().getDisplayValues();
+  const headers=values[0].map(x=>String(x||'').trim());
+  const ix=(...names)=>{for(const n of names){const i=headers.indexOf(n);if(i>=0)return i;}return -1;};
+  const c={nis:ix('NIS','NISN','ID Santri','ID Siswa'),nama:ix('Nama Santri','Nama Siswa','Nama','Nama Lengkap'),gender:ix('Jenis Kelamin','Gender'),kelas:ix('Kelas','Nama Kelas'),jenjang:ix('Jenjang'),status:ix('Status')};
+  if(c.nis<0||c.nama<0||c.kelas<0) throw new Error('Kolom NIS, Nama, atau Kelas tidak ditemukan pada sheet.');
+  const matches=[];
+  for(let i=1;i<values.length;i++){if(String(values[i][c.nis]||'').trim()===oldNis)matches.push(i+1);}
+  if(matches.length!==1) throw new Error(matches.length?'NIS lama terduplikasi; perubahan dibatalkan.':'Santri dengan NIS lama tidak ditemukan. Muat ulang daftar.');
+  for(let i=1;i<values.length;i++){if(i+1!==matches[0]&&String(values[i][c.nis]||'').trim()===newNis)throw new Error('NIS baru sudah digunakan santri lain.');}
+  const row=matches[0];
+  const put=(col,value)=>{if(col>=0)sh.getRange(row,col+1).setValue(value);};
+  put(c.nis,newNis);put(c.nama,nama);put(c.gender,String(data.gender||'').trim());put(c.kelas,kelas);put(c.jenjang,String(data.jenjang||'').trim());put(c.status,String(data.status||'').trim());
+  return {ok:true,message:'Data santri berhasil diperbarui.'};
+}
+
 /* ===== MODUL HONOR GURU ===== */
 const HONOR_SHEET_='HONOR_GURU';
 const HONOR_HEADERS_=['ID','Bulan','Nama Guru','Program','Kelas','Mata Pelajaran','JP Terlaksana','Tarif per JP','Total Honor','Verifikasi','Keterangan','Dicatat Oleh','Waktu Catat'];
@@ -2059,18 +2086,14 @@ function gradeNormalizeSubject_(name){return String(name||'').toLowerCase().norm
 function gradeIsSyafahiSubject_(name){
   const n=gradeNormalizeSubject_(name);
   // Hanya enam mapel yang secara eksplisit ditetapkan sebagai Ujian Syafahi.
-  return ['bahasaarab','bahasainggris','fathulqorib','fathulqarib','taalimutaallim','talimmutaallim','tahfidzulquran','tahfizulquran','fiqih','fiqh','fikih'].includes(n);
+  return ['bahasaarab','bahasainggris','fathulqorib','fathulqarib','taalimutaallim','talimmutaallim','tahfidzulquran','tahfizulquran'].includes(n);
 }
 function saveGradeBatch(token, payload){
   const u=gradeSession_(token); payload=payload||{};
-  const mode=String(payload.mode||'regular').toLowerCase();
-  const isAdminOrTU=portalHasRole_(u,['ADMIN','TU']);
-  const isTeacherOrHomeroom=portalHasRole_(u,['GURU','WALI_KELAS']);
-  // Validasi otorisasi di server: peran wali santri (WALI) bukan hak input nilai.
-  if(!isAdminOrTU&&!isTeacherOrHomeroom) throw new Error('Akun ini tidak memiliki hak menyimpan nilai.');
-  if(mode==='syafahi'&&!isAdminOrTU&&!(isTeacherOrHomeroom&&isPortalTeacherHomeroom_(u))) throw new Error('Input/koreksi Syafahi hanya untuk Admin/TU atau Wali Kelas.');
+  if(String(payload.mode||'regular').toLowerCase()==='syafahi'&&!portalHasRole_(u,['ADMIN','TU'])&&!(portalHasRole_(u,['GURU','WALI_KELAS'])&&isPortalTeacherHomeroom_(u))) throw new Error('Input/koreksi Syafahi hanya untuk Admin/TU atau Wali Kelas.');
   const kelas=String(payload.kelas||''), idMapel=String(payload.idMapel||''), semester=String(payload.semester||'1');
   if(!['1','2'].includes(semester))throw new Error('Semester harus 1 atau 2.');
+  const mode=String(payload.mode||'regular').toLowerCase();
   const roster=getGradeRoster(token,kelas,idMapel,semester,mode), sh=gradeSheet_(), detailSh=gradeDetailSheet_();
   const vals=sh.getDataRange().getValues(), headers=vals[0].map(x=>String(x||'').trim()), idx=n=>headers.indexOf(n);
   const input=Array.isArray(payload.nilai)?payload.nilai:[]; let saved=0;
@@ -2082,7 +2105,7 @@ function saveGradeBatch(token, payload){
     const syafahi=item.syafahi===''||item.syafahi===null||item.syafahi===undefined?null:Number(item.syafahi);
     if(daily.some(n=>!Number.isFinite(n)||n<0||n>100)||[pts,pas,syafahi].some(n=>n!==null&&(!Number.isFinite(n)||n<0||n>100)))throw new Error('Nilai harus berupa angka 0 sampai 100. Pisahkan nilai tugas dengan koma.');
     const tugas=daily.length?Math.round(daily.reduce((a,b)=>a+b,0)/daily.length*100)/100:'';
-    const existing=vals.findIndex((r,i)=>i>0&&String(r[idx('NIS')])===String(student.nis)&&String(r[idx('Kelas')])===roster.kelas&&String(r[idx('ID Mapel')])===idMapel&&String(r[idx('Semester')])===semester&&String(r[idx('Tahun Pelajaran')])===APP.year);
+    const existing=vals.findIndex((r,i)=>i>0&&String(r[idx('NIS')]??'').trim()===String(student.nis??'').trim()&&gradeClassKey_(r[idx('Kelas')])===gradeClassKey_(roster.kelas)&&String(r[idx('ID Mapel')]??'').trim()===idMapel.trim()&&String(r[idx('Semester')]??'').trim()===semester&&String(r[idx('Tahun Pelajaran')]??'').trim()===String(APP.year).trim());
     if(mode==='syafahi'){
       // Syafahi hanya memperbarui kolom Syafahi; tidak mengubah PH/PTS/PAS, nilai akhir, catatan, atau rincian tugas.
       const obj=existing>0?Object.fromEntries(headers.map((h,i)=>[h,vals[existing][i]])):{'ID Nilai':Utilities.getUuid(),'Tanggal Input':new Date(),'NIS':student.nis,'Nama Santri':student.nama,'Kelas':roster.kelas,'ID Mapel':idMapel,'Nama Mapel':roster.subject.nama,'Kode Guru':u.kode,'Nama Guru':u.nama,'Semester':semester,'Tahun Pelajaran':APP.year,'PH':'','PTS':'','PAS':'','Nilai Akhir':'','Catatan':''};
@@ -2114,9 +2137,13 @@ function getReportData(token, kelas, semester){
   if(!isAdminOrTU && hasTeacherOrHomeroomRole && normalizeCode_(c.kodeWali)!==normalizeCode_(u.kodeGuru||u.kode||'')) {
     throw new Error('Cetak rapor hanya diizinkan untuk kelas wali yang ditetapkan pada akun ini.');
   }
-  const students=setup.students.filter(s=>s.kelas===c.nama||s.kelas===c.id);
+  const students=setup.students.filter(s=>gradeClassKey_(s.kelas)===gradeClassKey_(c.nama)||gradeClassKey_(s.kelas)===gradeClassKey_(c.id));
   gradeSheet_();
-  const grades=readObjects_('NILAI').filter(g=>String(g['Kelas'])===c.nama&&String(g['Semester'])===semester&&String(g['Tahun Pelajaran']||APP.year)===APP.year);
+  const grades=readObjects_('NILAI').filter(g=>
+    gradeClassKey_(g['Kelas'])===gradeClassKey_(c.nama)&&
+    String(g['Semester']??'').trim()===semester&&
+    String(g['Tahun Pelajaran']||APP.year).trim()===String(APP.year).trim()
+  );
   // Leger menjadi sumber daftar mapel rapor: tampilkan hanya mapel
   // yang sudah memiliki baris input nilai untuk kelas, semester, dan tahun ini.
   // Baris input dapat berasal dari nilai reguler maupun nilai Syafahi.
@@ -2132,7 +2159,7 @@ function getReportData(token, kelas, semester){
   ).values()];
   const out=students.map(s=>{
     const sub=subjects.map(m=>{
-      const g=grades.find(x=>String(x['NIS'])===String(s.nis)&&String(x['ID Mapel'])===m.id);
+      const g=grades.find(x=>String(x['NIS']??'').trim()===String(s.nis??'').trim()&&String(x['ID Mapel']??'').trim()===String(m.id??'').trim());
       const t=g?g['PH']:'', p=g?g['PTS']:'', a=g?g['PAS']:'';
       const weighted=(t!==''&&p!==''&&a!=='')?gradeWeightedFinal_(Number(t),Number(p),Number(a)):'';
       const syafahi=g?(g['Nilai Syafahi']??''):'';
@@ -2790,32 +2817,3 @@ function testDriveAPI() {
 
   Logger.log(JSON.stringify(result.files));
 }
-// Tambahkan fungsi ini ke proyek Apps Script aktif; jangan menimpa seluruh Code.gs.
-
-function updateSantriDirectory(token, originalNis, data){
-  const u=getPortalSession_(token);
-  if(!portalHasRole_(u,['ADMIN','TU'])) throw new Error('Akses ubah Data Santri hanya untuk ADMIN/TU.');
-  data=data||{};
-  const oldNis=String(originalNis||'').trim();
-  const newNis=String(data.nis||'').trim();
-  const nama=String(data.nama||'').trim();
-  const kelas=String(data.kelas||'').trim();
-  if(!oldNis||!newNis||!nama||!kelas) throw new Error('NIS, Nama Santri, dan Kelas wajib diisi.');
-  const ss=SpreadsheetApp.getActive();
-  const sh=ss.getSheetByName('SANTRI')||ss.getSheetByName('SISWA');
-  if(!sh||sh.getLastRow()<2) throw new Error('Sheet SANTRI/SISWA tidak tersedia atau kosong.');
-  const values=sh.getDataRange().getDisplayValues();
-  const headers=values[0].map(x=>String(x||'').trim());
-  const ix=(...names)=>{for(const n of names){const i=headers.indexOf(n);if(i>=0)return i;}return -1;};
-  const c={nis:ix('NIS','NISN','ID Santri','ID Siswa'),nama:ix('Nama Santri','Nama Siswa','Nama','Nama Lengkap'),gender:ix('Jenis Kelamin','Gender'),kelas:ix('Kelas','Nama Kelas'),jenjang:ix('Jenjang'),status:ix('Status')};
-  if(c.nis<0||c.nama<0||c.kelas<0) throw new Error('Kolom NIS, Nama, atau Kelas tidak ditemukan pada sheet.');
-  const matches=[];
-  for(let i=1;i<values.length;i++){if(String(values[i][c.nis]||'').trim()===oldNis)matches.push(i+1);}
-  if(matches.length!==1) throw new Error(matches.length?'NIS lama terduplikasi; perubahan dibatalkan.':'Santri dengan NIS lama tidak ditemukan. Muat ulang daftar.');
-  for(let i=1;i<values.length;i++){if(i+1!==matches[0]&&String(values[i][c.nis]||'').trim()===newNis)throw new Error('NIS baru sudah digunakan santri lain.');}
-  const row=matches[0];
-  const put=(col,value)=>{if(col>=0)sh.getRange(row,col+1).setValue(value);};
-  put(c.nis,newNis);put(c.nama,nama);put(c.gender,String(data.gender||'').trim());put(c.kelas,kelas);put(c.jenjang,String(data.jenjang||'').trim());put(c.status,String(data.status||'').trim());
-  return {ok:true,message:'Data santri berhasil diperbarui.'};
-}
-
