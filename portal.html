@@ -409,7 +409,7 @@ function gradeClassChanged(){
 }
 function gradeIsSyafahiSubjectUi(name){
  const n=String(name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'');
- return ['bahasaarab','bahasainggris','fathulqorib','fathulqarib','taalimutaallim','talimmutaallim','tahfidzulquran','tahfidz','tahfizulquran','tahfiz','fiqih','fikih','fiqh'].includes(n);
+ return ['bahasaarab','bahasainggris','fathulqorib','fathulqarib','taalimutaallim','talimmutaallim','tahfidzulquran','tahfidz','tahfizulquran','tahfiz'].includes(n)||/(fiqih|fikih|fiqh)/.test(n);
 }
 async function loadGradeRoster(){
  const kelas=document.getElementById('gradeClass').value,id=document.getElementById('gradeSubject').value,sem=document.getElementById('gradeSemester').value,body=document.getElementById('gradeRows');
