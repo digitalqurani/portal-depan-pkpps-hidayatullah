@@ -2790,3 +2790,32 @@ function testDriveAPI() {
 
   Logger.log(JSON.stringify(result.files));
 }
+// Tambahkan fungsi ini ke proyek Apps Script aktif; jangan menimpa seluruh Code.gs.
+
+function updateSantriDirectory(token, originalNis, data){
+  const u=getPortalSession_(token);
+  if(!portalHasRole_(u,['ADMIN','TU'])) throw new Error('Akses ubah Data Santri hanya untuk ADMIN/TU.');
+  data=data||{};
+  const oldNis=String(originalNis||'').trim();
+  const newNis=String(data.nis||'').trim();
+  const nama=String(data.nama||'').trim();
+  const kelas=String(data.kelas||'').trim();
+  if(!oldNis||!newNis||!nama||!kelas) throw new Error('NIS, Nama Santri, dan Kelas wajib diisi.');
+  const ss=SpreadsheetApp.getActive();
+  const sh=ss.getSheetByName('SANTRI')||ss.getSheetByName('SISWA');
+  if(!sh||sh.getLastRow()<2) throw new Error('Sheet SANTRI/SISWA tidak tersedia atau kosong.');
+  const values=sh.getDataRange().getDisplayValues();
+  const headers=values[0].map(x=>String(x||'').trim());
+  const ix=(...names)=>{for(const n of names){const i=headers.indexOf(n);if(i>=0)return i;}return -1;};
+  const c={nis:ix('NIS','NISN','ID Santri','ID Siswa'),nama:ix('Nama Santri','Nama Siswa','Nama','Nama Lengkap'),gender:ix('Jenis Kelamin','Gender'),kelas:ix('Kelas','Nama Kelas'),jenjang:ix('Jenjang'),status:ix('Status')};
+  if(c.nis<0||c.nama<0||c.kelas<0) throw new Error('Kolom NIS, Nama, atau Kelas tidak ditemukan pada sheet.');
+  const matches=[];
+  for(let i=1;i<values.length;i++){if(String(values[i][c.nis]||'').trim()===oldNis)matches.push(i+1);}
+  if(matches.length!==1) throw new Error(matches.length?'NIS lama terduplikasi; perubahan dibatalkan.':'Santri dengan NIS lama tidak ditemukan. Muat ulang daftar.');
+  for(let i=1;i<values.length;i++){if(i+1!==matches[0]&&String(values[i][c.nis]||'').trim()===newNis)throw new Error('NIS baru sudah digunakan santri lain.');}
+  const row=matches[0];
+  const put=(col,value)=>{if(col>=0)sh.getRange(row,col+1).setValue(value);};
+  put(c.nis,newNis);put(c.nama,nama);put(c.gender,String(data.gender||'').trim());put(c.kelas,kelas);put(c.jenjang,String(data.jenjang||'').trim());put(c.status,String(data.status||'').trim());
+  return {ok:true,message:'Data santri berhasil diperbarui.'};
+}
+
