@@ -191,13 +191,7 @@ async function prosesLoginPortal(){
  try{
   const r=await call('loginPortal',document.getElementById('username').value,document.getElementById('pin').value);
   TOKEN=r.token;
-  const roles=Array.isArray(r.roles)?r.roles.map(x=>String(x||'').trim().toUpperCase()):[];
-  // Pertahankan peran utama akun; WALI_KELAS adalah akses tambahan, bukan WALI (Wali Santri).
-  const chosen=String(r.user.peran||'').trim().toUpperCase();
-  if(roles.length>1){
-   if(!roles.includes(chosen))throw new Error('Peran utama akun tidak terdaftar.');
-   await call('activatePortalRole',TOKEN,chosen);
-  }
+  // Login menggunakan seluruh peran yang telah ditetapkan admin.
   DATA=await call('getPortalDashboard',TOKEN);
   render();
   document.getElementById('login').classList.add('hidden');
@@ -207,8 +201,10 @@ async function prosesLoginPortal(){
  }
 }
 window.prosesLoginPortal=prosesLoginPortal;
+function userHasRole(...roles){const assigned=(DATA&&DATA.user&&Array.isArray(DATA.user.roles)?DATA.user.roles:[DATA&&DATA.user&&DATA.user.peran]).map(x=>String(x||'').trim().toUpperCase());return roles.some(r=>assigned.includes(String(r).trim().toUpperCase()));}
 function render(){
  const u=DATA.user, role=String(u.peran||'').trim().toUpperCase();
+ const assignedRoles=Array.isArray(u.roles)?u.roles:[role];
  document.getElementById('userAdmin').classList.add('hidden');
  document.getElementById('app').classList.toggle('teacher-dashboard',role==='GURU');
  document.getElementById('app').classList.toggle('admin-dashboard',role==='ADMIN');
@@ -216,16 +212,16 @@ function render(){
  document.getElementById('desc').textContent=(role==='ADMIN'?'Dashboard Administrator':role==='TU'?'Dashboard Tata Usaha':role==='GURU'?'Dashboard Guru':'Dashboard Pengguna')+' · PKPPS Hidayatullah Karimun · TA 2026/2027';
  document.querySelector('#app main>.panel>h3').textContent=['ADMIN','TU','GURU'].includes(role)?'Statistik Sekolah':'Ringkasan Database';
  document.querySelector('#app main>.panel>p.muted').textContent=role==='ADMIN'?'Ringkasan operasional seluruh PKPPS. Monitoring kelas VII–XII dan aktivitas KBM tersedia di bawah ini.':role==='GURU'?'Ringkasan data operasional sekolah. Monitoring seluruh kelas VII–XII tersedia di bawah ini.':'Angka menunjukkan jumlah baris data yang sudah tersedia.';
- document.getElementById('role').textContent=role;
+ document.getElementById('role').textContent=assignedRoles.join(' + ');
  document.getElementById('who').textContent=u.username;
  document.getElementById('nav').innerHTML=DATA.menus.map(m=>`<button onclick="showModule('${m.replace(/'/g,"\'") }')">${m}</button>`).join('');
  if(role==='GURU' && DATA.user.isWaliKelas && !DATA.menus.some(m=>String(m).toLowerCase()==='nilai & rapor')){
   document.getElementById('nav').innerHTML += `<button onclick="showModule('Nilai & Rapor')">Nilai & Rapor</button>`;
  }
- if(['ADMIN','TU','GURU'].includes(role)){
+ if(userHasRole('ADMIN','TU','GURU')){
   document.getElementById('nav').innerHTML += '<button onclick=\"openGeneratorSoalAI()\">✦ Generator Soal AI</button>';
  }
- if(role==='ADMIN'){
+ if(userHasRole('ADMIN')){
   const menuNames=(DATA.menus||[]).map(x=>String(x).trim().toLowerCase());
   if(!menuNames.includes('monitoring kbm'))document.getElementById('nav').innerHTML+=`<button onclick="showModule('Monitoring KBM')">Monitoring KBM</button>`;
   document.getElementById('nav').innerHTML+=`<button onclick="showModule('Pencarian Absensi')">Pencarian Absensi</button><button onclick="showModule('Notifikasi Jadwal')">Notifikasi Jadwal</button>`;
@@ -237,8 +233,14 @@ function render(){
 function showModule(m){
   if(CLASS_MONITOR_TIMER){clearInterval(CLASS_MONITOR_TIMER);CLASS_MONITOR_TIMER=null;}
   const moduleName=String(m||'').trim();
-  const role=String(DATA&&DATA.user&&DATA.user.peran||'').trim().toUpperCase();
-  const isUserAdmin=(role==='ADMIN' && moduleName.toLowerCase()==='data pengguna');
+  const assigned=(DATA&&DATA.user&&Array.isArray(DATA.user.roles)?DATA.user.roles:[DATA&&DATA.user&&DATA.user.peran]).map(x=>String(x||'').trim().toUpperCase());
+  const moduleRoles={
+   'data pengguna':['ADMIN'],'pengaturan':['ADMIN'],'kelas & wali kelas':['ADMIN'],'honor guru':['ADMIN','BENDAHARA'],'keuangan':['ADMIN','BENDAHARA'],'tagihan':['ADMIN','BENDAHARA'],'pembayaran':['ADMIN','BENDAHARA'],'konfirmasi pembayaran':['ADMIN','BENDAHARA'],'kuitansi':['ADMIN','BENDAHARA'],'tabungan':['ADMIN','BENDAHARA'],'laporan keuangan':['ADMIN','BENDAHARA'],
+   'ppdb':['ADMIN','TU'],'data santri':['ADMIN','TU'],'data guru':['ADMIN','TU'],'monitoring kbm':['ADMIN','TU'],'jadwal kbm':['ADMIN','TU','GURU'],'absensi kbm':['ADMIN','GURU'],'jurnal mengajar':['ADMIN','GURU'],'jurnal kbm':['ADMIN','GURU'],'input nilai':['ADMIN','GURU'],'nilai & rapor':['ADMIN','GURU','TU','WALI'],'rapor wali kelas':['ADMIN','GURU'],'tahfidz':['ADMIN','GURU','TU','WALI','SISWA'],'absensi santri':['ADMIN','GURU','TU','WALI']
+  };
+  const moduleRole=(moduleRoles[moduleName.toLowerCase()]||[]).find(r=>assigned.includes(r));
+  const role=moduleRole||String(DATA&&DATA.user&&DATA.user.peran||'').trim().toUpperCase();
+  const isUserAdmin=(assigned.includes('ADMIN') && moduleName.toLowerCase()==='data pengguna');
   const adminPanel=document.getElementById('userAdmin');
   const financePanel=document.getElementById('financePanel');
   const kbmPanel=document.getElementById('kbmPanel');
@@ -254,7 +256,7 @@ function showModule(m){
   const dashboardMonitor=document.getElementById('dashboardClassMonitoringPanel');
 
   heading.textContent=moduleName;
-  const showDashboardMonitor = ['GURU','ADMIN','TU'].includes(role) && moduleName.toLowerCase()==='ringkasan';
+  const showDashboardMonitor = assigned.some(r=>['GURU','ADMIN','TU'].includes(r)) && moduleName.toLowerCase()==='ringkasan';
   dashboardMonitor.classList.toggle('hidden',!showDashboardMonitor);
   if(showDashboardMonitor){loadClassMonitoring();loadRingkasanKehadiran();CLASS_MONITOR_TIMER=setInterval(()=>{loadClassMonitoring();loadRingkasanKehadiran();},60000);}
   adminPanel.classList.add('hidden');
@@ -269,8 +271,8 @@ function showModule(m){
   gradePanel.classList.add('hidden');
   cards.innerHTML='';
 
-  if(moduleName.toLowerCase()==='ppdb' && ['ADMIN','TU'].includes(role)){ppdbPanel.classList.remove('hidden');loadPpdbAdmin();return;}
-  if(moduleName.toLowerCase()==='kelas & wali kelas' && role==='ADMIN'){classPanel.classList.remove('hidden');loadClassManagement();return;}
+  if(moduleName.toLowerCase()==='ppdb' && assigned.some(r=>['ADMIN','TU'].includes(r))){ppdbPanel.classList.remove('hidden');loadPpdbAdmin();return;}
+  if(moduleName.toLowerCase()==='kelas & wali kelas' && assigned.includes('ADMIN')){classPanel.classList.remove('hidden');loadClassManagement();return;}
 
   if(role==='GURU'&&moduleName.toLowerCase()==='rapor wali kelas'&&!DATA.user.isWaliKelas){alert('Menu rapor hanya tersedia untuk guru yang ditetapkan sebagai Wali Kelas.');return;}
   if(['nilai & rapor','input nilai','rapor wali kelas','nilai'].includes(moduleName.toLowerCase()) && ['ADMIN','GURU','WALI','TU'].includes(role)){
@@ -281,7 +283,7 @@ function showModule(m){
 
   if(moduleName.toLowerCase()==='jadwal kbm' && ['ADMIN','GURU','TU'].includes(role)){schedulePanel.classList.remove('hidden');loadPortalSchedules();return;}
 
-  if(moduleName.toLowerCase()==='notifikasi jadwal' && role==='ADMIN'){waNoticePanel.classList.remove('hidden');loadWaNoticeDraft();return;}
+  if(moduleName.toLowerCase()==='notifikasi jadwal' && assigned.includes('ADMIN')){waNoticePanel.classList.remove('hidden');loadWaNoticeDraft();return;}
 
   if(['ADMIN','BENDAHARA'].includes(role) && ['keuangan','tagihan','pembayaran','konfirmasi pembayaran','kuitansi','tabungan','laporan keuangan'].includes(moduleName.toLowerCase())){
     financePanel.classList.remove('hidden');
@@ -290,7 +292,7 @@ function showModule(m){
     return;
   }
 
-  if(moduleName.toLowerCase()==='pencarian absensi' && role==='ADMIN'){
+  if(moduleName.toLowerCase()==='pencarian absensi' && assigned.includes('ADMIN')){
     historyPanel.classList.remove('hidden');
     const today=new Date(); const todayKey=today.toISOString().slice(0,10);
     document.getElementById('historyStart').value=todayKey; document.getElementById('historyEnd').value=todayKey;
@@ -319,7 +321,7 @@ function showModule(m){
 
   if(moduleName.toLowerCase()==='tahfidz' && ['ADMIN','GURU','WALI','SISWA','TU'].includes(role)){loadTahfidzModule();return;}
   if(moduleName.toLowerCase()==='data guru' && ['ADMIN','TU'].includes(role)){loadTeacherDirectory();return;}
-  if(moduleName.toLowerCase()==='pengaturan' && role==='ADMIN'){loadPortalSettings();return;}
+  if(moduleName.toLowerCase()==='pengaturan' && assigned.includes('ADMIN')){loadPortalSettings();return;}
   if(moduleName.toLowerCase()==='data santri' && ['ADMIN','TU'].includes(role)){loadSantriDirectory();return;}
   if(moduleName.toLowerCase()==='absensi santri' && ['ADMIN','GURU','WALI','TU'].includes(role)){loadSantriAttendance();return;}
   if(moduleName.toLowerCase()==='honor guru' && ['ADMIN','BENDAHARA'].includes(role)){loadHonorModule();return;}
