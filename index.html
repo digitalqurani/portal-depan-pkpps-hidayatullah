@@ -452,7 +452,7 @@ function gradeClassChanged(){
  // Admin, Wali, dan guru yang ditetapkan sebagai Wali Kelas dapat memilih
  // semua mapel aktif pada kelas waliannya. Guru biasa tetap mengikuti penugasan.
  let subjects=[];
- const isHomeroomTeacher=userHasRole('GURU','WALI_KELAS')&&!!DATA.user.isWaliKelas;
+ const isHomeroomTeacher=userHasRole('WALI_KELAS')&&!!DATA.user.isWaliKelas || (userHasRole('GURU')&&!!DATA.user.isWaliKelas);
  if(role==='GURU'&&!isHomeroomTeacher){
    const assigned=(GRADE_SETUP.assignments||[]).filter(a=>
      a.kelas===kelas ||
@@ -476,7 +476,7 @@ function gradeClassChanged(){
    unique.push({id:m.id,nama:m.nama});
  });
 
- // Daftar Syafahi untuk Admin dan Guru yang ditetapkan sebagai Wali Kelas.
+ // Daftar Syafahi untuk ADMIN/TU dan WALI_KELAS; akun multi-peran mendapat gabungan akses.
  const aliases=[
    ['Bahasa Arab',['bahasa arab']],
    ['Bahasa Inggris',['bahasa inggris']],
@@ -484,7 +484,7 @@ function gradeClassChanged(){
    ["Ta'lim Muta'allim",["ta'lim muta'allim",'talim mutallim']],
    ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']],
  ];
- const canManageSyafahi=userHasRole('ADMIN')||(userHasRole('GURU','WALI_KELAS')&&!!DATA.user.isWaliKelas);
+ const canManageSyafahi=userHasRole('ADMIN','TU')||(userHasRole('WALI_KELAS')&&!!DATA.user.isWaliKelas)||(userHasRole('GURU')&&!!DATA.user.isWaliKelas);
  const specialRaw=canManageSyafahi
    ?aliases.map(([label,keys])=>{
       const found=all.find(m=>isActive(m)&&keys.some(k=>norm(m.nama)===norm(k)));
