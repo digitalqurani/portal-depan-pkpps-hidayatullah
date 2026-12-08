@@ -236,7 +236,7 @@ function showModule(m){
   const assigned=(DATA&&DATA.user&&Array.isArray(DATA.user.roles)?DATA.user.roles:[DATA&&DATA.user&&DATA.user.peran]).map(x=>String(x||'').trim().toUpperCase());
   const moduleRoles={
    'data pengguna':['ADMIN'],'pengaturan':['ADMIN'],'kelas & wali kelas':['ADMIN'],'honor guru':['ADMIN','BENDAHARA'],'keuangan':['ADMIN','BENDAHARA'],'tagihan':['ADMIN','BENDAHARA'],'pembayaran':['ADMIN','BENDAHARA'],'konfirmasi pembayaran':['ADMIN','BENDAHARA'],'kuitansi':['ADMIN','BENDAHARA'],'tabungan':['ADMIN','BENDAHARA'],'laporan keuangan':['ADMIN','BENDAHARA'],
-   'ppdb':['ADMIN','TU'],'data santri':['ADMIN','TU'],'data guru':['ADMIN','TU'],'monitoring kbm':['ADMIN','TU'],'jadwal kbm':['ADMIN','TU','GURU'],'absensi kbm':['ADMIN','GURU'],'jurnal mengajar':['ADMIN','GURU'],'jurnal kbm':['ADMIN','GURU'],'input nilai':['ADMIN','GURU'],'nilai & rapor':['ADMIN','GURU','TU','WALI'],'rapor wali kelas':['ADMIN','GURU'],'tahfidz':['ADMIN','GURU','TU','WALI','SISWA'],'absensi santri':['ADMIN','GURU','TU','WALI']
+   'ppdb':['ADMIN','TU'],'data santri':['ADMIN','TU'],'data guru':['ADMIN','TU'],'monitoring kbm':['ADMIN','TU'],'jadwal kbm':['ADMIN','TU','GURU'],'absensi kbm':['ADMIN','GURU'],'jurnal mengajar':['ADMIN','GURU'],'jurnal kbm':['ADMIN','GURU'],'input nilai':['ADMIN','GURU'],'nilai & rapor':['ADMIN','GURU','WALI_KELAS','TU','WALI'],'rapor wali kelas':['ADMIN','GURU'],'tahfidz':['ADMIN','GURU','TU','WALI','SISWA'],'absensi santri':['ADMIN','GURU','TU','WALI']
   };
   const moduleRole=(moduleRoles[moduleName.toLowerCase()]||[]).find(r=>assigned.includes(r));
   const role=moduleRole||String(DATA&&DATA.user&&DATA.user.peran||'').trim().toUpperCase();
@@ -275,8 +275,8 @@ function showModule(m){
   if(moduleName.toLowerCase()==='kelas & wali kelas' && assigned.includes('ADMIN')){classPanel.classList.remove('hidden');loadClassManagement();return;}
 
   if(role==='GURU'&&moduleName.toLowerCase()==='rapor wali kelas'&&!DATA.user.isWaliKelas){alert('Menu rapor hanya tersedia untuk guru yang ditetapkan sebagai Wali Kelas.');return;}
-  if(['nilai & rapor','input nilai','rapor wali kelas','nilai'].includes(moduleName.toLowerCase()) && ['ADMIN','GURU','WALI','TU'].includes(role)){
-   const canPrint=role!=='GURU'||!!DATA.user.isWaliKelas;
+  if(['nilai & rapor','input nilai','rapor wali kelas','nilai'].includes(moduleName.toLowerCase()) && ['ADMIN','GURU','WALI_KELAS','WALI','TU'].includes(role)){
+   const canPrint=!userHasRole('GURU')||!!DATA.user.isWaliKelas||userHasRole('WALI_KELAS','ADMIN','TU');
    const reportSection=document.getElementById('gradeReportSection');if(reportSection)reportSection.classList.toggle('hidden',!canPrint);
    gradePanel.querySelector('h3').textContent=canPrint?'Nilai & Rapor Santri':'Input Nilai Santri';gradePanel.classList.remove('hidden');loadGradeModule();return;
   }
@@ -323,7 +323,7 @@ function showModule(m){
   if(moduleName.toLowerCase()==='data guru' && ['ADMIN','TU'].includes(role)){loadTeacherDirectory();return;}
   if(moduleName.toLowerCase()==='pengaturan' && assigned.includes('ADMIN')){loadPortalSettings();return;}
   if(moduleName.toLowerCase()==='data santri' && ['ADMIN','TU'].includes(role)){loadSantriDirectory();return;}
-  if(moduleName.toLowerCase()==='absensi santri' && ['ADMIN','GURU','WALI','TU'].includes(role)){loadSantriAttendance();return;}
+  if(moduleName.toLowerCase()==='absensi santri' && ['ADMIN','GURU','WALI_KELAS','WALI','TU'].includes(role)){loadSantriAttendance();return;}
   if(moduleName.toLowerCase()==='honor guru' && ['ADMIN','BENDAHARA'].includes(role)){loadHonorModule();return;}
   cards.innerHTML=`<div class="card"><b>${escapeHtml(moduleName)}</b><p class="muted">Menu telah disiapkan. Fungsi pengelolaan dan penyimpanan data akan diintegrasikan pada tahap berikutnya.</p></div>`;
 }
@@ -452,7 +452,7 @@ function gradeClassChanged(){
  // Admin, Wali, dan guru yang ditetapkan sebagai Wali Kelas dapat memilih
  // semua mapel aktif pada kelas waliannya. Guru biasa tetap mengikuti penugasan.
  let subjects=[];
- const isHomeroomTeacher=role==='GURU'&&!!DATA.user.isWaliKelas;
+ const isHomeroomTeacher=userHasRole('GURU','WALI_KELAS')&&!!DATA.user.isWaliKelas;
  if(role==='GURU'&&!isHomeroomTeacher){
    const assigned=(GRADE_SETUP.assignments||[]).filter(a=>
      a.kelas===kelas ||
@@ -484,7 +484,7 @@ function gradeClassChanged(){
    ["Ta'lim Muta'allim",["ta'lim muta'allim",'talim mutallim']],
    ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']],
  ];
- const canManageSyafahi=role==='ADMIN'||(role==='GURU'&&!!DATA.user.isWaliKelas);
+ const canManageSyafahi=userHasRole('ADMIN')||(userHasRole('GURU','WALI_KELAS')&&!!DATA.user.isWaliKelas);
  const specialRaw=canManageSyafahi
    ?aliases.map(([label,keys])=>{
       const found=all.find(m=>isActive(m)&&keys.some(k=>norm(m.nama)===norm(k)));
