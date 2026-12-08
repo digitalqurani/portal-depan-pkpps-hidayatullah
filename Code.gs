@@ -2012,7 +2012,8 @@ function getGradeSetup(token){
     nama:String(x['Nama Mapel Indonesia']||x['Nama Mapel']||'').trim(),
     arab:String(x['Nama Mapel Arab']||'').trim(),
     jenjang:String(x['Jenjang']||'').trim(),
-    status:String(x['Status']||'').trim()
+    status:String(x['Status']||'').trim(),
+    syafahi:String(x['Syafahi']||'').trim()
   })).filter(x=>x.id||x.nama);
   const assignments=readObjects_('GURU_MAPEL').map(x=>({
     kode:normalizeCode_(x['Kode Guru']),
@@ -2063,7 +2064,7 @@ function getGradeRoster(token, kelas, idMapel, semester, mode){
     throw new Error('Mata pelajaran ini berstatus Nonaktif atau belum memiliki status Aktif. Input/koreksi nilai tidak diizinkan.');
   }
   const role=String(u.peran||'').toUpperCase();
-  const isSyafahi=gradeIsSyafahiSubject_(subject.nama);
+  const isSyafahi=String(subject.syafahi||'').trim().toLowerCase()==='ya';
   if(mode==='syafahi'&&!isSyafahi)throw new Error('Mapel ini tidak termasuk daftar Ujian Syafahi.');
   const isAdminOrTU=portalHasRole_(u,['ADMIN','TU']);
   const userTeacherCode=normalizeCode_(u.kodeGuru||u.kode||'');
@@ -2085,11 +2086,8 @@ function getGradeRoster(token, kelas, idMapel, semester, mode){
 function gradeNormalizeSubject_(name){return String(name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'');}
 function gradeIsSyafahiSubject_(name){
   const n=gradeNormalizeSubject_(name);
-  // Daftar mapel Syafahi. Fiqih dikenali juga jika nama master
-  // berbentuk 'Praktek Ibadah (Fiqih)', 'Fikih', atau 'Fiqh'.
-  const exact = ['bahasaarab','bahasainggris','fathulqorib','fathulqarib',
-    'taalimutaallim','talimmutaallim','tahfidzulquran','tahfizulquran'];
-  return exact.includes(n) || /(?:fiqih|fikih|fiqh)/.test(n);
+  // Fallback untuk nama mapel lama; daftar utama dikendalikan kolom MAPEL.Syafahi.
+  return ['bahasaarab','bahasainggris','fathulqorib','fathulqarib','taalimutaallim','talimmutaallim','tahfidzulquran','tahfizulquran','fiqih','fikih'].includes(n);
 }
 function saveGradeBatch(token, payload){
   const u=gradeSession_(token); payload=payload||{};
@@ -2575,6 +2573,7 @@ function doPost(e) {
     'getPortalScheduleData',
     'getPortalSettings',
     'getPortalTeacherDirectory',
+    'getTeacherAssignments',
     'getPortalUsers',
     'getPortalWebAppUrl',
     'getPpdbAdminData',
@@ -2607,6 +2606,8 @@ function doPost(e) {
     'savePortalSchedule',
     'savePortalSettings',
     'savePortalTeacherDirectory',
+    'saveTeacherAssignment',
+    'deactivateTeacherAssignment',
     'saveSantriAttendance',
     'saveSantriSessionAttendance',
     'saveSchedule',
@@ -2802,6 +2803,13 @@ function setPortalTeacherStatus(token,kode,aktif){
   const sh=SpreadsheetApp.getActive().getSheetByName('GURU');if(!sh)throw new Error('Sheet GURU tidak ditemukan.');const v=sh.getDataRange().getDisplayValues(),h=v[0].map(x=>String(x).trim()),ic=h.indexOf('Kode Guru'),ia=h.indexOf('Aktif');if(ic<0||ia<0)throw new Error('Kolom Kode Guru/Aktif tidak ditemukan.');
   for(let i=1;i<v.length;i++)if(String(v[i][ic]||'').trim()===String(kode)){sh.getRange(i+1,ia+1).setValue(aktif?'YA':'TIDAK');return {ok:true};}throw new Error('Kode guru tidak ditemukan.');
 }
+/* ===== PENUGASAN GURU-MAPEL DI MODUL DATA GURU ===== */
+function teacherAssignmentAdmin_(token){const u=getPortalSession_(token);if(String(u.peran||'').toUpperCase()!=='ADMIN')throw new Error('Hanya Admin yang dapat mengubah penugasan guru.');return u;}
+function teacherAssignmentSheet_(){const ss=SpreadsheetApp.getActive();let sh=ss.getSheetByName('GURU_MAPEL');if(!sh){sh=ss.insertSheet('GURU_MAPEL');sh.appendRow(['ID Penugasan','Kode Guru','Nama Guru','ID Mapel','Nama Mapel','Kelas','Tahun Pelajaran','Status']);sh.setFrozenRows(1);}return sh;}
+function getTeacherAssignments(token){const u=getPortalSession_(token);if(!['ADMIN','TU'].includes(String(u.peran||'').toUpperCase()))throw new Error('Hanya Admin/TU yang dapat melihat penugasan guru.');const sh=SpreadsheetApp.getActive().getSheetByName('GURU_MAPEL');let rows=[];if(sh&&sh.getLastRow()>1){const v=sh.getDataRange().getDisplayValues(),h=v[0].map(x=>String(x).trim()),ix=k=>h.indexOf(k);const id=ix('ID Penugasan'),code=ix('Kode Guru'),name=ix('Nama Guru'),mid=ix('ID Mapel'),mname=ix('Nama Mapel'),status=ix('Status');rows=v.slice(1).map((r,i)=>({id:id>=0?String(r[id]||''):String(i+2),kode:code>=0?String(r[code]||''):'',namaGuru:name>=0?String(r[name]||''):'',idMapel:mid>=0?String(r[mid]||''):'',namaMapel:mname>=0?String(r[mname]||''):'',status:status>=0?String(r[status]||'Aktif'):'Aktif'})).filter(x=>x.kode&&x.idMapel).map(x=>({...x,aktif:/^(aktif|ya|1|true)$/i.test(x.status)}));}const mapel=readObjects_('MAPEL').filter(m=>isActive_(m['Status'])).map(m=>({id:String(m['ID Mapel']||'').trim(),nama:String(m['Nama Mapel Indonesia']||m['Nama Mapel']||'').trim()})).filter(m=>m.id&&m.nama);return {rows,mapel};}
+function saveTeacherAssignment(token,d){teacherAssignmentAdmin_(token);d=d||{};const kode=String(d.kode||'').trim(),idMapel=String(d.idMapel||'').trim();if(!kode||!idMapel)throw new Error('Guru dan mapel wajib dipilih.');const teacher=readObjects_('GURU').find(x=>String(x['Kode Guru']||'').trim()===kode&&isActive_(x['Aktif']));if(!teacher)throw new Error('Guru aktif tidak ditemukan.');const map=readObjects_('MAPEL').find(x=>String(x['ID Mapel']||'').trim()===idMapel&&isActive_(x['Status']));if(!map)throw new Error('Mapel aktif tidak ditemukan.');const sh=teacherAssignmentSheet_();const v=sh.getDataRange().getDisplayValues(),h=v[0].map(x=>String(x).trim());const ic=h.indexOf('Kode Guru'),im=h.indexOf('ID Mapel'),ist=h.indexOf('Status');for(let i=1;i<v.length;i++){if(ic>=0&&im>=0&&String(v[i][ic]).trim()===kode&&String(v[i][im]).trim()===idMapel&&(ist<0||/^(aktif|ya|1|true)$/i.test(String(v[i][ist]||'Aktif'))))throw new Error('Penugasan guru untuk mapel ini sudah ada.');}const values={'ID Penugasan':Utilities.getUuid(),'Kode Guru':kode,'Nama Guru':String(teacher['Nama Guru']||''),'ID Mapel':idMapel,'Nama Mapel':String(map['Nama Mapel Indonesia']||map['Nama Mapel']||''),'Kelas':'','Tahun Pelajaran':'','Status':'Aktif'};sh.appendRow(h.map(k=>values[k]!==undefined?values[k]:''));return {ok:true,message:'Penugasan '+teacher['Nama Guru']+' — '+values['Nama Mapel']+' berhasil ditambahkan.'};}
+function deactivateTeacherAssignment(token,id){teacherAssignmentAdmin_(token);const sh=SpreadsheetApp.getActive().getSheetByName('GURU_MAPEL');if(!sh)throw new Error('Sheet GURU_MAPEL tidak ditemukan.');const v=sh.getDataRange().getDisplayValues(),h=v[0].map(x=>String(x).trim()),ii=h.indexOf('ID Penugasan'),is=h.indexOf('Status');if(ii<0||is<0)throw new Error('Sheet GURU_MAPEL harus memiliki kolom ID Penugasan dan Status.');for(let i=1;i<v.length;i++){if(String(v[i][ii])===String(id)){sh.getRange(i+1,is+1).setValue('Nonaktif');return {ok:true};}}throw new Error('Penugasan tidak ditemukan.');}
+
 function getPortalSettings(token){
   const u=getPortalSession_(token);if(String(u.peran).toUpperCase()!=='ADMIN')throw new Error('Hanya Admin yang dapat membuka Pengaturan.');
   const sh=SpreadsheetApp.getActive().getSheetByName('PENGATURAN');if(!sh)return {settings:{}};const v=sh.getDataRange().getDisplayValues(),out={};v.slice(1).forEach(r=>{if(r[0])out[String(r[0]).trim()]=String(r[1]||'');});return {settings:out};
