@@ -406,18 +406,27 @@ function gradeClassChanged(){
  // Mapel reguler tetap berasal dari master MAPEL; pilihan Syafahi memakai ID mapel yang sama.
  const all=(GRADE_SETUP.subjects||[]).filter(x=>x.id&&x.nama);
  const unique=[...new Map(all.map(x=>[String(x.id),x])).values()];
- const role=String(DATA?.user?.peran||'').toUpperCase();
- const canManageSyafahi=['ADMIN','TU','WALI','WALI_KELAS'].includes(role)||(role==='GURU'&&!!DATA?.user?.isWaliKelas);
+ const role=String(DATA?.user?.peran||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const isWaliKelas=!!(DATA?.user?.isWaliKelas||DATA?.user?.waliKelas);
+ const canManageSyafahi=['ADMIN','TU','WALI','WALIKELAS'].includes(role)||(role==='GURU'&&isWaliKelas);
  const aliases=[
   ['Bahasa Arab',['bahasa arab']],
   ['Bahasa Inggris',['bahasa inggris']],
   ['Fathul Qorib',['fathul qorib','fathul qarib']],
   ["Ta'lim Muta'allim",["ta'lim muta'allim",'talim mutallim']],
   ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']],
-  ['Praktek Ibadah (Fikih)',['praktek ibadah fikih','praktik ibadah fikih','praktek ibadah fiqih','praktik ibadah fiqih','praktek ibadah fiqh','praktik ibadah fiqh','fikih','fiqih','fiqh']]
+  ['Praktek Ibadah (Fikih)',['praktek ibadah fikih','praktik ibadah fikih','praktek ibadah fiqih','praktik ibadah fiqih','praktek ibadah fiqh','praktik ibadah fiqh','praktek ibadah','praktik ibadah']]
  ];
  const special=canManageSyafahi?aliases.map(([label,keys])=>{
-   const found=all.find(m=>keys.some(k=>gradeNormalizeSubjectUi(m.nama)===gradeNormalizeSubjectUi(k)));
+   const found=all.find(m=>{
+     const name=gradeNormalizeSubjectUi(m.nama);
+     return keys.some(k=>{
+       const key=gradeNormalizeSubjectUi(k);
+       if(name===key)return true;
+       if((key==='praktekibadah'||key==='praktikibadah')&&(name.startsWith(key)))return true;
+       return false;
+     });
+   });
    return found?{id:String(found.id),nama:label}:null;
  }).filter(Boolean):[];
  const uniqueSpecial=[...new Map(special.map(x=>[x.id,x])).values()];
