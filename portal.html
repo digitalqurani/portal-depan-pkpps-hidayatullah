@@ -429,15 +429,16 @@ function gradeClassChanged(){
  // Keep distinct IDs; same display name can represent different master records.
  const unique=[...new Map(regular.filter(m=>m.id&&m.nama).map(m=>[String(m.id),{id:String(m.id),nama:m.nama}])).values()];
  // Syafahi is a separate list; it must not replace or filter the regular subjects.
- // Identify the six intended Syafahi subjects from the actual active MAPEL records.
- // Fiqih/Fikih matching includes names such as 'Fiqih Syafahi' and 'Praktek Ibadah Fiqih'.
+ // Syafahi subjects are selected from active MAPEL records.
+ // Accept the three Fiqih spellings (including names with extra words, e.g. 'Fiqih Syafahi').
  const isSyafahiName=name=>{
    const n=norm(name);
-   return n.includes('bahasaarab') || n.includes('bahasainggris') ||
-     n.includes('fathulqorib') || n.includes('fathulqarib') ||
-     n.includes('taalimutaallim') || n.includes('talimmutaallim') ||
-     n.includes('tahfidzulquran') || n.includes('tahfizulquran') ||
-     n.includes('fiqih') || n.includes('fikih') || n.includes('fiqh');
+   const syafahiAliases=[
+     'bahasaarab','bahasainggris','fathulqorib','fathulqarib',
+     'taalimutaallim','talimmutaallim','tahfidzulquran','tahfizulquran',
+     'fiqih','fikih','fiqh','praktekibadahfikih','praktikibadahfikih'
+   ];
+   return syafahiAliases.some(alias=>n.includes(alias));
  };
  const canSyafahi=isAdmin||isWali;
  const special=canSyafahi?[...new Map(all.filter(active).filter(m=>isSyafahiName(m.nama))
