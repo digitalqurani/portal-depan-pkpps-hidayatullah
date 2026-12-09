@@ -431,7 +431,10 @@ function gradeClassChanged(){
  }).filter(Boolean):[];
  const uniqueSpecial=[...new Map(special.map(x=>[x.id,x])).values()];
  const subject=document.getElementById('gradeSubject');
- const regularOpts=unique.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('');
+ // Mapel khusus Syafahi tidak ditampilkan lagi sebagai mapel reguler agar tidak
+ // terpilih dalam mode reguler (yang membuat kolom nilai Syafahi terkunci).
+ const syafahiIds=new Set(uniqueSpecial.map(x=>String(x.id)));
+ const regularOpts=unique.filter(x=>!syafahiIds.has(String(x.id))).map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('');
  const syafahiOpts=uniqueSpecial.map(x=>`<option value="SYA::${escapeHtml(x.id)}">Ujian Syafahi — ${escapeHtml(x.nama)}</option>`).join('');
  subject.innerHTML=regularOpts+(syafahiOpts?`<optgroup label="Ujian Syafahi">${syafahiOpts}</optgroup>`:'');
  loadGradeRoster();loadReport();
