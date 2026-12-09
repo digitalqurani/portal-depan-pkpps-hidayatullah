@@ -408,6 +408,26 @@ function gradeClassChanged(){
  subject.innerHTML=unique.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('');
  loadGradeRoster();loadReport();
 }
+// Keep Syafahi score inputs editable after any roster redraw or other UI update.
+// Some portal UI updates re-apply disabled after loadGradeRoster() renders the rows.
+function ensureSyafahiInputsEditable(){
+ const body=document.getElementById('gradeRows');
+ if(!body)return;
+ body.querySelectorAll('.gsyafahi').forEach(el=>{
+  if(el.disabled)el.disabled=false;
+  if(el.readOnly)el.readOnly=false;
+  if(el.tabIndex<0)el.tabIndex=0;
+  el.style.pointerEvents='auto';
+  el.style.userSelect='text';
+ });
+}
+function observeSyafahiInputs(){
+ const body=document.getElementById('gradeRows');
+ if(!body||body.dataset.syafahiObserver==='1')return;
+ body.dataset.syafahiObserver='1';
+ new MutationObserver(ensureSyafahiInputsEditable).observe(body,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled','readonly']});
+ ensureSyafahiInputsEditable();
+}
 function gradeIsSyafahiSubjectUi(name){
  const n=String(name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'');
  return ['bahasaarab','bahasainggris','fathulqorib','fathulqarib','taalimutaallim','talimmutaallim','tahfidzulquran','tahfidz','tahfizulquran','tahfiz','praktekibadahfiqih','praktikibadahfiqih','praktekibadahfikih','praktikibadahfikih','praktekibadahfiqh','praktikibadahfiqh'].includes(n);
@@ -420,7 +440,7 @@ async function loadGradeRoster(){
  const selectedSubjectName=document.getElementById('gradeSubject').selectedOptions?.[0]?.textContent||'';const rosterSubjectName=GRADE_ROSTER.subject&&GRADE_ROSTER.subject.nama||'';const syafahiAllowed=gradeIsSyafahiSubjectUi(selectedSubjectName)||gradeIsSyafahiSubjectUi(rosterSubjectName);
  body.innerHTML=a.length?a.map((x,i)=>`<tr data-nis="${escapeHtml(x.nis)}"><td>${i+1}</td><td>${escapeHtml(x.nis)}</td><td>${escapeHtml(x.nama)}</td><td><input type="text" inputmode="decimal" class="gtugas" value="${escapeHtml(x.tugasList||x.ph)}" placeholder="80, 85, 90" style="width:150px"><small style="display:block">Rata-rata: ${escapeHtml(x.tugasRata||x.ph||'-')}</small></td><td><input type="number" min="0" max="100" step="0.01" class="gpts" value="${escapeHtml(x.pts)}" style="width:75px"></td><td><input type="number" min="0" max="100" step="0.01" class="gpas" value="${escapeHtml(x.pas)}" style="width:75px"></td><td><input type="number" min="0" max="100" step="0.01" class="gsyafahi" value="${escapeHtml(x.syafahi)}" ${syafahiAllowed?'':'disabled title="Nilai syafahi tidak digunakan untuk mapel ini"'} style="width:90px" placeholder="${syafahiAllowed?'0–100':'—'}"></td><td>${escapeHtml(x.nilaiAkhir)}</td><td><input class="gcat" value="${escapeHtml(x.catatan)}" placeholder="Catatan" style="width:130px"></td></tr>`).join(''):'<tr><td colspan="9">Belum ada data santri di kelas ini.</td></tr>';
  // Aktifkan kolom Syafahi pada tabel nilai setelah baris santri dibuat.
- body.querySelectorAll('.gsyafahi').forEach(el=>{el.disabled=false;el.readOnly=false;el.removeAttribute('disabled');el.removeAttribute('readonly');el.tabIndex=0;el.style.pointerEvents='auto';el.style.userSelect='text';});
+ ensureSyafahiInputsEditable();observeSyafahiInputs();
  }catch(e){body.innerHTML=`<tr><td colspan="8" class="error">${escapeHtml(e.message||e)}</td></tr>`;}
 }
 async function saveGradesUi(){if(!GRADE_ROSTER)return;const rows=[...document.querySelectorAll('#gradeRows tr[data-nis]')].map(tr=>({nis:tr.dataset.nis,tugas:tr.querySelector('.gtugas').value,pts:tr.querySelector('.gpts').value,pas:tr.querySelector('.gpas').value,syafahi:tr.querySelector('.gsyafahi').value,catatan:tr.querySelector('.gcat').value}));
