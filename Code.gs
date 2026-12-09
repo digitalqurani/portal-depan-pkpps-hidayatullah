@@ -2015,13 +2015,28 @@ function getGradeSetup(token){
     status:String(x['Status']||'').trim(),
     syafahi:String(x['Syafahi']||'').trim()
   })).filter(x=>x.id||x.nama);
-  const assignments=readObjects_('GURU_MAPEL').map(x=>({
-    kode:normalizeCode_(x['Kode Guru']),
-    namaGuru:String(x['Nama Guru']||'').trim(),
-    idMapel:String(x['ID Mapel']||'').trim(),
-    namaMapel:String(x['Nama Mapel']||'').trim(),
-    kelas:String(x['Kelas']||'').trim()
-  })).filter(x=>x.kode || x.idMapel || x.namaMapel || x.kelas);
+  // Penugasan guru untuk input nilai mengikuti jadwal KBM aktif (sheet JADWAL),
+  // bukan daftar GURU_MAPEL yang mungkin sudah tidak sinkron.
+  const normalizeGradeMapel_ = value => String(value||'').toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9]+/g,'');
+  const mapelKey_ = value => {
+    const n=normalizeGradeMapel_(value);
+    // Variasi ejaan yang memang dipakai pada jadwal dan master.
+    if(['fiqh','fiqih','fikih'].includes(n)) return 'fikih';
+    return n;
+  };
+  const assignments=readObjects_('JADWAL').filter(x=>isActive_(x['Aktif'])).map(x=>{
+    const scheduleName=String(x['Mata Pelajaran']||'').trim();
+    const match=maps.find(m=>mapelKey_(m.nama)===mapelKey_(scheduleName));
+    return {
+      kode:normalizeCode_(x['Kode Guru']),
+      namaGuru:String(x['Nama Guru']||'').trim(),
+      idMapel:match?match.id:'',
+      namaMapel:scheduleName,
+      kelas:String(x['Kelas']||'').trim()
+    };
+  }).filter(x=>x.kode && x.kelas && x.idMapel);
   let allowedClasses=classes, allowedAssignments=assignments;
   const isAdminOrTU=portalHasRole_(u,['ADMIN','TU']);
   const isTeacherOrHomeroom=portalHasRole_(u,['GURU','WALI_KELAS']);
@@ -2057,14 +2072,14 @@ function getGradeRoster(token, kelas, idMapel, semester, mode){
   const u=gradeSession_(token), setup=getGradeSetup(token); kelas=String(kelas||''); idMapel=String(idMapel||''); semester=String(semester||'1'); mode=String(mode||'regular').toLowerCase();
   const c=setup.classes.find(x=>x.nama===kelas||x.id===kelas); if(!c)throw new Error('Kelas tidak ditemukan atau bukan wewenang akun ini.');
   // Mode reguler tetap dibatasi penugasan. Mode Syafahi hanya membuka 6 mapel ujian yang ditentukan.
-  const a=setup.assignments.find(x=>(x.kelas===c.nama||x.kelas===c.id)&&x.idMapel===idMapel);
+  const a=setup.assignments.find(x=>(gradeClassKey_(x.kelas)===gradeClassKey_(c.nama)||gradeClassKey_(x.kelas)===gradeClassKey_(c.id))&&String(x.idMapel)===idMapel);
   const subject=setup.subjects.find(x=>x.id===idMapel);
   if(!subject)throw new Error('Mata pelajaran tidak ditemukan pada master MAPEL.');
   if(portalHasRole_(u,'GURU') && !portalHasRole_(u,'ADMIN') && String(subject.status||'').trim().toLowerCase()!=='aktif'){
     throw new Error('Mata pelajaran ini berstatus Nonaktif atau belum memiliki status Aktif. Input/koreksi nilai tidak diizinkan.');
   }
   const role=String(u.peran||'').toUpperCase();
-  const isSyafahi=['ya','yes','true','1','aktif'].includes(String(subject.syafahi||'').trim().toLowerCase());
+  const isSyafahi=['ya','yes','true','1','aktif'].includes(String(subject.syafahi||'').trim().toLowerCase()) || gradeIsSyafahiSubject_(subject.nama||'');
   if(mode==='syafahi'&&!isSyafahi)throw new Error('Mapel ini tidak termasuk daftar Ujian Syafahi.');
   const isAdminOrTU=portalHasRole_(u,['ADMIN','TU']);
   const userTeacherCode=normalizeCode_(u.kodeGuru||u.kode||'');
@@ -2086,8 +2101,11 @@ function getGradeRoster(token, kelas, idMapel, semester, mode){
 function gradeNormalizeSubject_(name){return String(name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'');}
 function gradeIsSyafahiSubject_(name){
   const n=gradeNormalizeSubject_(name);
-  // Fallback untuk nama mapel lama; daftar utama dikendalikan kolom MAPEL.Syafahi.
-  return ['bahasaarab','bahasainggris','fathulqorib','fathulqarib','taalimutaallim','talimmutaallim','tahfidzulquran','tahfizulquran','fiqih','fikih'].includes(n);
+  // Fallback untuk nama mapel lama; daftar utama tetap dapat dikendalikan kolom MAPEL.Syafahi.
+  const known=['bahasaarab','bahasainggris','fathulqorib','fathulqarib','taalimutaallim','talimmutaallim','tahfidzulquran','tahfizulquran','fiqih','fikih','fiqh'];
+  if(known.includes(n)) return true;
+  // Kenali nama lengkap seperti "Praktek Ibadah (Fikih)" dan variasi ejaannya.
+  return /^(praktek|praktik)ibadah/.test(n) && /(fiqih|fikih|fiqh)$/.test(n);
 }
 function saveGradeBatch(token, payload){
   const u=gradeSession_(token); payload=payload||{};
