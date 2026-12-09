@@ -2015,28 +2015,17 @@ function getGradeSetup(token){
     status:String(x['Status']||'').trim(),
     syafahi:String(x['Syafahi']||'').trim()
   })).filter(x=>x.id||x.nama);
-  // Penugasan guru untuk input nilai mengikuti jadwal KBM aktif (sheet JADWAL),
-  // bukan daftar GURU_MAPEL yang mungkin sudah tidak sinkron.
-  const normalizeGradeMapel_ = value => String(value||'').toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
-    .replace(/[^a-z0-9]+/g,'');
-  const mapelKey_ = value => {
-    const n=normalizeGradeMapel_(value);
-    // Variasi ejaan yang memang dipakai pada jadwal dan master.
-    if(['fiqh','fiqih','fikih'].includes(n)) return 'fikih';
-    return n;
-  };
-  const assignments=readObjects_('JADWAL').filter(x=>isActive_(x['Aktif'])).map(x=>{
-    const scheduleName=String(x['Mata Pelajaran']||'').trim();
-    const match=maps.find(m=>mapelKey_(m.nama)===mapelKey_(scheduleName));
-    return {
-      kode:normalizeCode_(x['Kode Guru']),
-      namaGuru:String(x['Nama Guru']||'').trim(),
-      idMapel:match?match.id:'',
-      namaMapel:scheduleName,
-      kelas:String(x['Kelas']||'').trim()
-    };
-  }).filter(x=>x.kode && x.kelas && x.idMapel);
+  // Sumber penugasan nilai adalah GURU_MAPEL. Sheet ini menyimpan
+  // Kode Guru, ID Mapel, Kelas, Tahun Pelajaran, dan Status secara langsung;
+  // pengisian nilai tidak bergantung pada sheet JADWAL.
+  const assignments=readObjects_('GURU_MAPEL').filter(x=>isActive_(x['Status'])).map(x=>({
+    kode:normalizeCode_(x['Kode Guru']),
+    namaGuru:String(x['Nama Guru']||'').trim(),
+    idMapel:String(x['ID Mapel']||'').trim(),
+    namaMapel:String(x['Nama Mapel']||'').trim(),
+    kelas:String(x['Kelas']||'').trim(),
+    tahunPelajaran:String(x['Tahun Pelajaran']||'').trim()
+  })).filter(x=>x.kode && x.idMapel && x.kelas);
   let allowedClasses=classes, allowedAssignments=assignments;
   const isAdminOrTU=portalHasRole_(u,['ADMIN','TU']);
   const isTeacherOrHomeroom=portalHasRole_(u,['GURU','WALI_KELAS']);
