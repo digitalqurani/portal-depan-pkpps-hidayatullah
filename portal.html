@@ -20,7 +20,6 @@
 .admin-dashboard #module{color:#20334c}
 .admin-dashboard .stat b{font-size:25px}
 @media(max-width:720px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.teacher-dashboard #classMonitoringChart{grid-template-columns:repeat(2,minmax(0,1fr))!important}.teacher-dashboard #classMonitoringChart .card{padding:10px}.teacher-dashboard #classMonitoringChart [role=img]{width:112px!important;height:112px!important}.teacher-dashboard #classMonitoringChart [role=img]>div{width:74px!important;height:74px!important}}
-.gsyafahi{pointer-events:auto!important;user-select:text!important;-webkit-user-select:text!important;cursor:text!important;opacity:1!important}
 </style></head><body><header><div class="brand">PKPPS HIDAYATULLAH KARIMUN<small>Portal Sistem Manajemen Terpadu · TA 2026/2027</small></div><span>PORTAL RESMI · V1.39</span></header>
 <div class="wrap"><div id="login" class="login"><h2>Login Pengguna</h2><p class="muted">Gunakan username dan PIN dari admin/Tata Usaha.</p><label>Username</label><input id="username" autocomplete="username"><label>PIN</label><input id="pin" type="password" autocomplete="current-password"><button type="button" onclick="prosesLoginPortal()">Masuk</button><p id="err" class="error"></p></div>
 <div id="app" class="hidden"><div class="hero"><h2 id="welcome">Dashboard</h2><div id="desc"></div></div><div class="layout"><aside class="side"><b id="role"></b><p class="muted" id="who"></p><div class="nav" id="nav"></div><button onclick="logout()">Keluar</button></aside><main><div class="panel"><h3>Ringkasan Database</h3><div class="stats" id="stats"></div><p class="muted">Angka menunjukkan jumlah baris data yang sudah tersedia. Modul lain akan diaktifkan bertahap.</p></div><div class="panel hidden" id="dashboardClassMonitoringPanel" style="margin-top:14px"><h3 style="margin-top:0">Monitoring Kelas VII–XII</h3><p class="muted">Pantau keterisian seluruh kelas, bukan hanya kelas yang Anda ajar. Data diperbarui otomatis setiap 1 menit.</p><div class="card" id="classMonitoringPanel" style="margin:12px 0;border:2px solid #dce7e2">
@@ -169,7 +168,7 @@
 <script>
 let TOKEN='',DATA=null,USERS=[],CLASS_MONITOR_TIMER=null;
 async function call(fn,...args){const r=await fetch('/api/portal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:fn,args})});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||'Permintaan gagal.');return j.data;}
-async function prosesLoginPortal(){document.getElementById('err').textContent='Memeriksa akun...';try{const r=await call('loginPortal',document.getElementById('username').value,document.getElementById('pin').value);TOKEN=r.token;const chosen=String(r.user?.peran||'').trim().toUpperCase();if(!chosen){throw new Error('Peran akun belum ditetapkan. Hubungi Admin untuk memeriksa data akun dan Kode Guru.');}if(Array.isArray(r.roles)&&r.roles.length&&!r.roles.includes(chosen)){throw new Error('Peran otomatis akun tidak sesuai dengan daftar peran yang ditetapkan. Hubungi Admin untuk memeriksa data akun dan Kode Guru.');}if(Array.isArray(r.roles)&&r.roles.length>1){await call('activatePortalRole',TOKEN,chosen);}DATA=await call('getPortalDashboard',TOKEN);render();document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden')}catch(e){if(TOKEN){try{await call('logoutPortal',TOKEN)}catch(_){}TOKEN='';}document.getElementById('err').textContent=e.message||String(e)}}
+async function prosesLoginPortal(){document.getElementById('err').textContent='Memeriksa akun...';try{const r=await call('loginPortal',document.getElementById('username').value,document.getElementById('pin').value);TOKEN=r.token;let chosen=r.user.peran;if(r.roles&&r.roles.length>1){const answer=prompt('Akun ini memiliki beberapa peran: '+r.roles.join(', ')+'\nKetik peran yang ingin digunakan:',r.user.peran);if(answer===null){await call('logoutPortal',TOKEN);TOKEN='';return;}chosen=answer.trim().toUpperCase();if(!r.roles.includes(chosen)){document.getElementById('err').textContent='Peran tidak sesuai dengan akun.';await call('logoutPortal',TOKEN);TOKEN='';return;}await call('activatePortalRole',TOKEN,chosen);}DATA=await call('getPortalDashboard',TOKEN);render();document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden')}catch(e){document.getElementById('err').textContent=e.message}}
 window.prosesLoginPortal=prosesLoginPortal;
 function render(){
  const u=DATA.user, role=String(u.peran||'').trim().toUpperCase();
@@ -361,16 +360,10 @@ async function loadSantriAttendanceReport(){
 let SANTRI_DIRECTORY=[], HONOR_SETUP=null;
 async function loadSantriDirectory(){
  const cards=document.getElementById('cards');
- cards.innerHTML=`<div class="card" style="grid-column:1/-1"><h3>Data Induk Santri</h3><p class="muted">Admin/TU dapat mengubah data santri. Perubahan disimpan ke sheet SANTRI; fitur hapus tidak tersedia.</p><div class="toolbar"><input id="santriSearch" placeholder="Cari NIS / nama santri / kelas" oninput="filterSantriDirectory()"><button class="btnlight" onclick="loadSantriDirectory()">Muat ulang</button></div><div id="santriCount" class="muted">Memuat data...</div><div class="tablewrap"><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>L/P</th><th>Kelas</th><th>Jenjang</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="santriRows"><tr><td colspan="8">Memuat...</td></tr></tbody></table></div></div>`;
- try{SANTRI_DIRECTORY=await call('getSantriDirectory',TOKEN);filterSantriDirectory();}catch(e){document.getElementById('santriRows').innerHTML=`<tr><td colspan="8" class="error">${escapeHtml(e.message||e)}</td></tr>`;}
+ cards.innerHTML=`<div class="card" style="grid-column:1/-1"><h3>Data Induk Santri</h3><p class="muted">Data dibaca langsung dari sheet SANTRI. Modul ini tidak mengubah atau menghapus data.</p><div class="toolbar"><input id="santriSearch" placeholder="Cari NIS / nama santri / kelas" oninput="filterSantriDirectory()"><button class="btnlight" onclick="loadSantriDirectory()">Muat ulang</button></div><div id="santriCount" class="muted">Memuat data...</div><div class="tablewrap"><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>L/P</th><th>Kelas</th><th>Jenjang</th><th>Status</th></tr></thead><tbody id="santriRows"><tr><td colspan="7">Memuat...</td></tr></tbody></table></div></div>`;
+ try{SANTRI_DIRECTORY=await call('getSantriDirectory',TOKEN);filterSantriDirectory();}catch(e){document.getElementById('santriRows').innerHTML=`<tr><td colspan="7" class="error">${escapeHtml(e.message||e)}</td></tr>`;}
 }
-function filterSantriDirectory(){const q=(document.getElementById('santriSearch')?.value||'').toLowerCase();const rows=(SANTRI_DIRECTORY||[]).filter(x=>`${x.nis} ${x.nama} ${x.kelas} ${x.jenjang}`.toLowerCase().includes(q));const body=document.getElementById('santriRows');if(!body)return;document.getElementById('santriCount').textContent=`Menampilkan ${rows.length} dari ${SANTRI_DIRECTORY.length} santri`;body.innerHTML=rows.length?rows.map((x,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(x.nis)}</td><td>${escapeHtml(x.nama)}</td><td>${escapeHtml(x.gender)}</td><td>${escapeHtml(x.kelas)}</td><td>${escapeHtml(x.jenjang)}</td><td>${escapeHtml(x.status)}</td><td><button class="btnlight" onclick="editSantriDirectoryByIndex(${i})">Edit</button></td></tr>`).join(''):'<tr><td colspan="8">Data tidak ditemukan.</td></tr>'; }
-function editSantriDirectoryByIndex(index){const q=(document.getElementById('santriSearch')?.value||'').toLowerCase();const rows=(SANTRI_DIRECTORY||[]).filter(x=>`${x.nis} ${x.nama} ${x.kelas} ${x.jenjang}`.toLowerCase().includes(q));const x=rows[index];if(x)editSantriDirectory(x.nis);}
-async function editSantriDirectory(originalNis){
- const x=(SANTRI_DIRECTORY||[]).find(r=>String(r.nis)===String(originalNis));if(!x){alert('Data santri tidak ditemukan. Muat ulang daftar.');return;}
- const nis=prompt('NIS',x.nis||'');if(nis===null)return;const nama=prompt('Nama Santri',x.nama||'');if(nama===null)return;const gender=prompt('Jenis Kelamin (Laki-laki/Perempuan)',x.gender||'');if(gender===null)return;const kelas=prompt('Kelas',x.kelas||'');if(kelas===null)return;const jenjang=prompt('Jenjang',x.jenjang||'');if(jenjang===null)return;const status=prompt('Status',x.status||'Aktif');if(status===null)return;
- try{const r=await call('updateSantriDirectory',TOKEN,originalNis,{nis,nama,gender,kelas,jenjang,status});alert(r?.message||'Data santri berhasil diperbarui.');await loadSantriDirectory();}catch(e){alert('Gagal menyimpan: '+(e.message||e));}
-}
+function filterSantriDirectory(){const q=(document.getElementById('santriSearch')?.value||'').toLowerCase();const rows=(SANTRI_DIRECTORY||[]).filter(x=>`${x.nis} ${x.nama} ${x.kelas} ${x.jenjang}`.toLowerCase().includes(q));const body=document.getElementById('santriRows');if(!body)return;document.getElementById('santriCount').textContent=`Menampilkan ${rows.length} dari ${SANTRI_DIRECTORY.length} santri`;body.innerHTML=rows.length?rows.map((x,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(x.nis)}</td><td>${escapeHtml(x.nama)}</td><td>${escapeHtml(x.gender)}</td><td>${escapeHtml(x.kelas)}</td><td>${escapeHtml(x.jenjang)}</td><td>${escapeHtml(x.status)}</td></tr>`).join(''):'<tr><td colspan="7">Data tidak ditemukan.</td></tr>';}
 async function loadHonorModule(){
  const cards=document.getElementById('cards');cards.innerHTML=`<div class="card" style="grid-column:1/-1"><h3>Rekap Honor Guru</h3><p class="muted">Pencatatan honor per bulan berdasarkan JP terlaksana. Tarif awal mengikuti kebijakan yang ditetapkan Admin/Bendahara.</p><div class="toolbar"><label>Bulan <input type="month" id="honorMonth"></label><button onclick="refreshHonor()">Tampilkan</button></div><div class="stats" id="honorStats"></div><div class="formgrid"><label>Nama Guru<select id="honorTeacher"><option value="">Pilih guru</option></select></label><label>Program<input id="honorProgram" placeholder="Wustho / Ulya / Ula"></label><label>Kelas<input id="honorClass" placeholder="Contoh: VII A"></label><label>Mata Pelajaran<input id="honorSubject" placeholder="Nama mata pelajaran"></label><label>JP terlaksana<input type="number" min="0" id="honorJP" value="0"></label><label>Tarif per JP (Rp)<input type="number" min="0" id="honorRate" value="25000"></label><label>Keterangan<input id="honorNote" placeholder="Catatan (opsional)"></label></div><p><button onclick="saveHonorUi()">Simpan Rekap Honor</button></p><p id="honorMsg" class="muted"></p><div class="tablewrap"><table><thead><tr><th>Bulan</th><th>Nama Guru</th><th>Program</th><th>Kelas</th><th>Mapel</th><th>JP</th><th>Tarif/JP</th><th>Total</th><th>Verifikasi</th></tr></thead><tbody id="honorRows"><tr><td colspan="9">Memuat...</td></tr></tbody></table></div></div>`;
  const now=new Date();document.getElementById('honorMonth').value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
@@ -408,65 +401,22 @@ function gradeClassChanged(){
  subject.innerHTML=unique.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('');
  loadGradeRoster();loadReport();
 }
-// Keep Syafahi score inputs editable after any roster redraw or other UI update.
-// Some portal UI updates re-apply disabled after loadGradeRoster() renders the rows.
-function ensureSyafahiInputsEditable(){
- const body=document.getElementById('gradeRows');
- if(!body)return;
- body.querySelectorAll('.gsyafahi').forEach(el=>{
-  if(el.disabled)el.disabled=false;
-  if(el.readOnly)el.readOnly=false;
-  if(el.tabIndex<0)el.tabIndex=0;
-  el.style.pointerEvents='auto';
-  el.style.userSelect='text';
- });
-}
-function observeSyafahiInputs(){
- const body=document.getElementById('gradeRows');
- if(!body||body.dataset.syafahiObserver==='1')return;
- body.dataset.syafahiObserver='1';
- new MutationObserver(ensureSyafahiInputsEditable).observe(body,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled','readonly']});
- ensureSyafahiInputsEditable();
-}
 function gradeIsSyafahiSubjectUi(name){
  const n=String(name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'');
- return ['bahasaarab','bahasainggris','fathulqorib','fathulqarib','taalimutaallim','talimmutaallim','tahfidzulquran','tahfidz','tahfizulquran','tahfiz','praktekibadahfiqih','praktikibadahfiqih','praktekibadahfikih','praktikibadahfikih','praktekibadahfiqh','praktikibadahfiqh'].includes(n);
+ return ['bahasaarab','bahasainggris','fathulqorib','fathulqarib','taalimutaallim','talimmutaallim','tahfidzulquran','tahfidz','tahfizulquran','tahfiz',
+ 'praktekibadahfikih','praktikibadahfikih','praktekibadahfiqih','praktikibadahfiqih','praktekibadahfiqh','praktikibadahfiqh'].includes(n);
 }
 async function loadGradeRoster(){
  const kelas=document.getElementById('gradeClass').value,id=document.getElementById('gradeSubject').value,sem=document.getElementById('gradeSemester').value,body=document.getElementById('gradeRows');
  if(!kelas||!id){body.innerHTML='<tr><td colspan="9">Pilih kelas dan mata pelajaran yang tersedia.</td></tr>';return;}
  body.innerHTML='<tr><td colspan="8">Memuat...</td></tr>';
  try{GRADE_ROSTER=await call('getGradeRoster',TOKEN,kelas,id,sem);const a=GRADE_ROSTER.students||[];document.getElementById('gradeStats').innerHTML=[['Santri',a.length],['Nilai terisi',a.filter(x=>x.tugasList!==''||x.pts!==''||x.pas!==''||x.syafahi!=='').length],['Mapel',GRADE_ROSTER.subject.nama]].map(x=>`<div class="stat"><small>${escapeHtml(x[0])}</small><b style="font-size:18px">${escapeHtml(x[1])}</b></div>`).join('');
- const selectedSubjectName=document.getElementById('gradeSubject').selectedOptions?.[0]?.textContent||'';const rosterSubjectName=GRADE_ROSTER.subject&&GRADE_ROSTER.subject.nama||'';const syafahiAllowed=gradeIsSyafahiSubjectUi(selectedSubjectName)||gradeIsSyafahiSubjectUi(rosterSubjectName);
+ const syafahiAllowed=gradeIsSyafahiSubjectUi(GRADE_ROSTER.subject&&GRADE_ROSTER.subject.nama);
  body.innerHTML=a.length?a.map((x,i)=>`<tr data-nis="${escapeHtml(x.nis)}"><td>${i+1}</td><td>${escapeHtml(x.nis)}</td><td>${escapeHtml(x.nama)}</td><td><input type="text" inputmode="decimal" class="gtugas" value="${escapeHtml(x.tugasList||x.ph)}" placeholder="80, 85, 90" style="width:150px"><small style="display:block">Rata-rata: ${escapeHtml(x.tugasRata||x.ph||'-')}</small></td><td><input type="number" min="0" max="100" step="0.01" class="gpts" value="${escapeHtml(x.pts)}" style="width:75px"></td><td><input type="number" min="0" max="100" step="0.01" class="gpas" value="${escapeHtml(x.pas)}" style="width:75px"></td><td><input type="number" min="0" max="100" step="0.01" class="gsyafahi" value="${escapeHtml(x.syafahi)}" ${syafahiAllowed?'':'disabled title="Nilai syafahi tidak digunakan untuk mapel ini"'} style="width:90px" placeholder="${syafahiAllowed?'0–100':'—'}"></td><td>${escapeHtml(x.nilaiAkhir)}</td><td><input class="gcat" value="${escapeHtml(x.catatan)}" placeholder="Catatan" style="width:130px"></td></tr>`).join(''):'<tr><td colspan="9">Belum ada data santri di kelas ini.</td></tr>';
- // Aktifkan kolom Syafahi pada tabel nilai setelah baris santri dibuat.
- ensureSyafahiInputsEditable();observeSyafahiInputs();
  }catch(e){body.innerHTML=`<tr><td colspan="8" class="error">${escapeHtml(e.message||e)}</td></tr>`;}
 }
-async function saveGradesUi(){
- if(!GRADE_ROSTER)return;
- const rows=[...document.querySelectorAll('#gradeRows tr[data-nis]')].map(tr=>({
-  nis:tr.dataset.nis,
-  tugas:tr.querySelector('.gtugas').value,
-  pts:tr.querySelector('.gpts').value,
-  pas:tr.querySelector('.gpas').value,
-  syafahi:tr.querySelector('.gsyafahi').value,
-  catatan:tr.querySelector('.gcat').value
- }));
- const kelas=document.getElementById('gradeClass').value;
- const idMapel=document.getElementById('gradeSubject').value;
- const semester=document.getElementById('gradeSemester').value;
- // Syafahi harus dikirim dengan mode khusus agar Apps Script menulis kolom
- // "Nilai Syafahi". Jangan mengirimnya sebagai nilai reguler.
- const mode=['MP-008','MP-034','MP-047','MP-048','MP-050'].includes(String(idMapel).trim().toUpperCase())?'syafahi':'regular';
- try{
-  const r=await call('saveGradeBatch',TOKEN,{kelas,idMapel,semester,mode,nilai:rows});
-  document.getElementById('gradeMsg').textContent=r.message||'Nilai berhasil disimpan.';
-  await loadGradeRoster();
-  await loadReport();
- }catch(e){
-  document.getElementById('gradeMsg').textContent=e.message||String(e);
- }
+async function saveGradesUi(){if(!GRADE_ROSTER)return;const rows=[...document.querySelectorAll('#gradeRows tr[data-nis]')].map(tr=>({nis:tr.dataset.nis,tugas:tr.querySelector('.gtugas').value,pts:tr.querySelector('.gpts').value,pas:tr.querySelector('.gpas').value,syafahi:tr.querySelector('.gsyafahi').value,catatan:tr.querySelector('.gcat').value}));
+ try{const r=await call('saveGradeBatch',TOKEN,{kelas:document.getElementById('gradeClass').value,idMapel:document.getElementById('gradeSubject').value,semester:document.getElementById('gradeSemester').value,nilai:rows});document.getElementById('gradeMsg').textContent=r.message;await loadGradeRoster();await loadReport();}catch(e){document.getElementById('gradeMsg').textContent=e.message||String(e);}
 }
 async function loadReport(){const kelas=document.getElementById('gradeClass').value,sem=document.getElementById('gradeSemester').value;if(!kelas)return;const head=document.getElementById('reportHead'),body=document.getElementById('reportRows');body.innerHTML='<tr><td>Memuat leger...</td></tr>';
  try{GRADE_REPORT=await call('getReportData',TOKEN,kelas,sem);const subs=GRADE_REPORT.subjects||[];head.innerHTML='<tr><th>No</th><th>NIS</th><th>Nama Santri</th>'+subs.map(s=>`<th>${escapeHtml(s.nama)}</th>`).join('')+'<th>Rata-rata</th></tr>';body.innerHTML=GRADE_REPORT.students.length?GRADE_REPORT.students.map((s,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(s.nis)}</td><td>${escapeHtml(s.nama)}</td>${s.subjects.map(x=>`<td>${escapeHtml(x.akhir)}</td>`).join('')}<td><b>${escapeHtml(s.average)}</b></td></tr>`).join(''):'<tr><td colspan="'+(subs.length+4)+'">Belum ada santri atau penugasan mapel.</td></tr>';document.getElementById('reportSummary').textContent=`Kelas ${kelas} · Semester ${sem==='1'?'Ganjil':'Genap'} · TA ${GRADE_REPORT.tahun} · Wali kelas: ${GRADE_REPORT.wali||'-'}`;document.getElementById('reportStudent').innerHTML=GRADE_REPORT.students.map(s=>`<option value="${escapeHtml(s.nis)}">${escapeHtml(s.nama)}</option>`).join('');
