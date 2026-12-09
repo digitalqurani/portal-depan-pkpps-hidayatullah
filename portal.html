@@ -417,18 +417,21 @@ function gradeClassChanged(){
   ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']],
   ['Praktek Ibadah (Fikih)',['praktek ibadah fikih','praktik ibadah fikih','praktek ibadah fiqih','praktik ibadah fiqih','praktek ibadah fiqh','praktik ibadah fiqh','praktek ibadah','praktik ibadah']]
  ];
- const special=canManageSyafahi?aliases.map(([label,keys])=>{
-   const found=all.find(m=>{
-     const name=gradeNormalizeSubjectUi(m.nama);
-     return keys.some(k=>{
-       const key=gradeNormalizeSubjectUi(k);
-       if(name===key)return true;
-       if((key==='praktekibadah'||key==='praktikibadah')&&(name.startsWith(key)))return true;
-       return false;
+ const special=canManageSyafahi?aliases.flatMap(([label,keys])=>{
+   // Cari semua ID yang cocok, bukan hanya baris pertama. Database bisa memiliki
+   // beberapa ID untuk nama mapel yang sama/variasi penulisan.
+   const normalizedKeys=keys.map(gradeNormalizeSubjectUi);
+   let matches=all.filter(m=>normalizedKeys.includes(gradeNormalizeSubjectUi(m.nama)));
+   // Untuk Praktek Ibadah, ambil juga variasi yang memiliki tambahan keterangan
+   // (mis. "(Fikih)") agar tidak tertinggal sebagai mapel reguler.
+   if(label==='Praktek Ibadah (Fikih)'){
+     matches=all.filter(m=>{
+       const n=gradeNormalizeSubjectUi(m.nama);
+       return n.startsWith('praktekibadah')||n.startsWith('praktikibadah');
      });
-   });
-   return found?{id:String(found.id),nama:label}:null;
- }).filter(Boolean):[];
+   }
+   return matches.map(m=>({id:String(m.id),nama:label}));
+ }):[];
  const uniqueSpecial=[...new Map(special.map(x=>[x.id,x])).values()];
  const subject=document.getElementById('gradeSubject');
  // Mapel khusus Syafahi tidak ditampilkan lagi sebagai mapel reguler agar tidak
