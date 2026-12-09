@@ -410,38 +410,44 @@ function gradeClassChanged(){
  const isWaliKelas=!!(DATA?.user?.isWaliKelas||DATA?.user?.waliKelas);
  const canManageSyafahi=['ADMIN','TU','WALI','WALIKELAS'].includes(role)||(role==='GURU'&&isWaliKelas);
  const aliases=[
-  ['Bahasa Arab',['bahasa arab']],
-  ['Bahasa Inggris',['bahasa inggris']],
-  ['Fathul Qorib',['fathul qorib','fathul qarib']],
-  ["Ta'lim Muta'allim",["ta'lim muta'allim",'talim mutallim']],
-  ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']],
-  ['Praktek Ibadah (Fikih)',['praktek ibadah fikih','praktik ibadah fikih','praktek ibadah fiqih','praktik ibadah fiqih','praktek ibadah fiqh','praktik ibadah fiqh','praktek ibadah','praktik ibadah']]
+   ['Bahasa Arab',['bahasa arab']],
+   ['Bahasa Inggris',['bahasa inggris']],
+   ['Fathul Qorib',['fathul qorib','fathul qarib']],
+   ["Ta'lim Muta'allim",["ta'lim muta'allim",'talim mutallim']],
+   ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']],
+   ['Praktek Ibadah (Fikih)',[
+     'praktek ibadah fikih',
+     'praktik ibadah fikih',
+     'praktek ibadah fiqih',
+     'praktik ibadah fiqih',
+     'praktek ibadah fiqh',
+     'praktik ibadah fiqh',
+     'praktek ibadah',
+     'praktik ibadah'
+   ]]
  ];
- const special=canManageSyafahi?aliases.flatMap(([label,keys])=>{
-   // Cari semua ID yang cocok, bukan hanya baris pertama. Database bisa memiliki
-   // beberapa ID untuk nama mapel yang sama/variasi penulisan.
-   const normalizedKeys=keys.map(gradeNormalizeSubjectUi);
-   let matches=all.filter(m=>normalizedKeys.includes(gradeNormalizeSubjectUi(m.nama)));
-   // Untuk Praktek Ibadah, ambil juga variasi yang memiliki tambahan keterangan
-   // (mis. "(Fikih)") agar tidak tertinggal sebagai mapel reguler.
-   if(label==='Praktek Ibadah (Fikih)'){
-     matches=all.filter(m=>{
-       const n=gradeNormalizeSubjectUi(m.nama);
-       return n.startsWith('praktekibadah')||n.startsWith('praktikibadah');
-     });
-   }
-   return matches.map(m=>({id:String(m.id),nama:label}));
- }):[];
- const uniqueSpecial=[...new Map(special.map(x=>[x.id,x])).values()];
- const subject=document.getElementById('gradeSubject');
- // Mapel khusus Syafahi tidak ditampilkan lagi sebagai mapel reguler agar tidak
- // terpilih dalam mode reguler (yang membuat kolom nilai Syafahi terkunci).
- const syafahiIds=new Set(uniqueSpecial.map(x=>String(x.id)));
- const regularOpts=unique.filter(x=>!syafahiIds.has(String(x.id))).map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('');
- const syafahiOpts=uniqueSpecial.map(x=>`<option value="SYA::${escapeHtml(x.id)}">Ujian Syafahi — ${escapeHtml(x.nama)}</option>`).join('');
- subject.innerHTML=regularOpts+(syafahiOpts?`<optgroup label="Ujian Syafahi">${syafahiOpts}</optgroup>`:'');
- loadGradeRoster();loadReport();
-}
+
+ const canManageSyafahi=userHasRole('ADMIN','TU')||
+   (userHasRole('WALI_KELAS')&&!!DATA.user.isWaliKelas)||
+   (userHasRole('GURU')&&!!DATA.user.isWaliKelas);
+
+ const specialRaw=canManageSyafahi
+   ?aliases.map(([label,keys])=>{
+      const found=all.find(m=>
+        isActive(m)&&keys.some(k=>norm(m.nama)===norm(k))
+      );
+      return found?{id:String(found.id),nama:label}:null;
+    }).filter(Boolean)
+   :[];
+
+ const special=[...new Map(specialRaw.map(x=>[x.id,x])).values()];
+ const syafahiIds=new Set(special.map(x=>String(x.id)));
+
+ const regular=unique.filter(x=>!syafahiIds.has(String(x.id)));
+
+ const opts=
+   regular.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.nama)}</option>`).join('')+
+   special.map(x=>`<option value="SYA::${escapeHtml(x.id)}">Ujian Syafahi — ${escapeHtml(x.nama)}</option>`).join('');
 async function loadGradeRoster(){
  const kelas=document.getElementById('gradeClass').value,selected=document.getElementById('gradeSubject').value,mode=selected.startsWith('SYA::')?'syafahi':'regular',id=mode==='syafahi'?selected.slice(5):selected,sem=document.getElementById('gradeSemester').value,body=document.getElementById('gradeRows');
  if(!kelas||!id){body.innerHTML='<tr><td colspan="9">Pilih kelas dan mata pelajaran yang tersedia.</td></tr>';return;}
