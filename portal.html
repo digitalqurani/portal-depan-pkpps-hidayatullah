@@ -417,6 +417,9 @@ function gradeClassChanged(){
   ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']],
   ['Praktek Ibadah (Fikih)',['praktek ibadah fikih','praktik ibadah fikih','praktek ibadah fiqih','praktik ibadah fiqih','praktek ibadah fiqh','praktik ibadah fiqh','praktek ibadah','praktik ibadah']]
  ];
+ // Paksa ID master MP-050 masuk ke opsi Syafahi, meskipun nama mapel
+ // tidak cocok dengan variasi penulisan di atas.
+ const forcePraktekIbadahSyafahiId='MP-050';
  const special=canManageSyafahi?aliases.flatMap(([label,keys])=>{
    // Cari semua ID yang cocok, bukan hanya baris pertama. Database bisa memiliki
    // beberapa ID untuk nama mapel yang sama/variasi penulisan.
@@ -435,8 +438,8 @@ function gradeClassChanged(){
  // Fallback terarah untuk mapel Praktek Ibadah (Fikih) yang sudah diketahui
  // dari master MAPEL sebagai MP-050. Ini mencegah variasi nama/label tertinggal.
  const praktekIbadahId='MP-050';
- if(canManageSyafahi && all.some(m=>String(m.id)===praktekIbadahId)){
-   special.push({id:praktekIbadahId,nama:'Praktek Ibadah (Fikih)'});
+ if(canManageSyafahi && all.some(m=>String(m.id)===forcePraktekIbadahSyafahiId)){
+   special.push({id:forcePraktekIbadahSyafahiId,nama:'Praktek Ibadah (Fikih)'});
  }
  const uniqueSpecial=[...new Map(special.map(x=>[x.id,x])).values()];
  const subject=document.getElementById('gradeSubject');
