@@ -1236,22 +1236,74 @@ function updateSantriDirectory(token, originalNis, data){
   const nama=String(data.nama||'').trim();
   const kelas=String(data.kelas||'').trim();
   if(!oldNis||!newNis||!nama||!kelas) throw new Error('NIS, Nama Santri, dan Kelas wajib diisi.');
-  const ss=SpreadsheetApp.getActive();
-  const sh=ss.getSheetByName('SANTRI')||ss.getSheetByName('SISWA');
-  if(!sh||sh.getLastRow()<2) throw new Error('Sheet SANTRI/SISWA tidak tersedia atau kosong.');
-  const values=sh.getDataRange().getDisplayValues();
-  const headers=values[0].map(x=>String(x||'').trim());
-  const ix=(...names)=>{for(const n of names){const i=headers.indexOf(n);if(i>=0)return i;}return -1;};
-  const c={nis:ix('NIS','NISN','ID Santri','ID Siswa'),nama:ix('Nama Santri','Nama Siswa','Nama','Nama Lengkap'),gender:ix('Jenis Kelamin','Gender'),kelas:ix('Kelas','Nama Kelas'),jenjang:ix('Jenjang'),status:ix('Status')};
-  if(c.nis<0||c.nama<0||c.kelas<0) throw new Error('Kolom NIS, Nama, atau Kelas tidak ditemukan pada sheet.');
-  const matches=[];
-  for(let i=1;i<values.length;i++){if(String(values[i][c.nis]||'').trim()===oldNis)matches.push(i+1);}
-  if(matches.length!==1) throw new Error(matches.length?'NIS lama terduplikasi; perubahan dibatalkan.':'Santri dengan NIS lama tidak ditemukan. Muat ulang daftar.');
-  for(let i=1;i<values.length;i++){if(i+1!==matches[0]&&String(values[i][c.nis]||'').trim()===newNis)throw new Error('NIS baru sudah digunakan santri lain.');}
-  const row=matches[0];
-  const put=(col,value)=>{if(col>=0)sh.getRange(row,col+1).setValue(value);};
-  put(c.nis,newNis);put(c.nama,nama);put(c.gender,String(data.gender||'').trim());put(c.kelas,kelas);put(c.jenjang,String(data.jenjang||'').trim());put(c.status,String(data.status||'').trim());
-  return {ok:true,message:'Data santri berhasil diperbarui.'};
+
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const ss=SpreadsheetApp.getActive();
+    const sh=ss.getSheetByName('SANTRI')||ss.getSheetByName('SISWA');
+    if(!sh||sh.getLastRow()<2) throw new Error('Sheet SANTRI/SISWA tidak tersedia atau kosong.');
+    const values=sh.getDataRange().getDisplayValues();
+    const headers=values[0].map(x=>String(x||'').trim());
+    const ix=(...names)=>{for(const n of names){const i=headers.indexOf(n);if(i>=0)return i;}return -1;};
+    const c={nis:ix('NIS','ID Santri','ID Siswa'),nama:ix('Nama Santri','Nama Siswa','Nama','Nama Lengkap'),gender:ix('Jenis Kelamin','Gender'),kelas:ix('Kelas','Nama Kelas'),jenjang:ix('Jenjang'),status:ix('Status')};
+    if(c.nis<0||c.nama<0||c.kelas<0) throw new Error('Kolom NIS, Nama, atau Kelas tidak ditemukan pada sheet.');
+    const matches=[];
+    for(let i=1;i<values.length;i++) if(String(values[i][c.nis]||'').trim()===oldNis) matches.push(i+1);
+    if(matches.length!==1) throw new Error(matches.length?'NIS lama terduplikasi; perubahan dibatalkan.':'Santri dengan NIS lama tidak ditemukan. Muat ulang daftar.');
+    for(let i=1;i<values.length;i++){
+      if(i+1!==matches[0] && String(values[i][c.nis]||'').trim()===newNis)
+        throw new Error('NIS baru sudah digunakan santri lain.');
+    }
+
+    // Siapkan seluruh sheet terkait yang memiliki kolom identitas santri.
+    // Ini mencakup NILAI, NILAI_HARIAN, absensi santri, tahfidz, dan sheet lain
+    // yang menggunakan header NIS / ID Santri / ID Siswa.
+    const related=[];
+    if(oldNis!==newNis){
+      ss.getSheets().forEach(target=>{
+        if(target.getSheetId()===sh.getSheetId() || target.getLastRow()<2) return;
+        const lastCol=target.getLastColumn();
+        if(lastCol<1) return;
+        const head=target.getRange(1,1,1,lastCol).getDisplayValues()[0].map(x=>String(x||'').trim());
+        let col=-1;
+        for(const name of ['NIS','ID Santri','ID Siswa']){col=head.indexOf(name);if(col>=0)break;}
+        if(col<0) return;
+        const range=target.getRange(2,col+1,target.getLastRow()-1,1);
+        const colValues=range.getDisplayValues();
+        const rowIndexes=[];
+        colValues.forEach((r,i)=>{if(String(r[0]||'').trim()===oldNis)rowIndexes.push(i+2);});
+        if(rowIndexes.length) related.push({sheet:target,col:col+1,rows:rowIndexes});
+      });
+    }
+
+    // Perbarui kolom identitas di semua sheet turunan sebelum memperbarui master.
+    // Hanya sel NIS yang cocok persis yang diubah; nilai dan kolom lain tetap utuh.
+    let totalUpdated=0;
+    related.forEach(item=>{
+      item.rows.forEach(row=>item.sheet.getRange(row,item.col).setValue(newNis));
+      totalUpdated+=item.rows.length;
+    });
+
+    const row=matches[0];
+    const put=(col,value)=>{if(col>=0)sh.getRange(row,col+1).setValue(value);};
+    put(c.nis,newNis);
+    put(c.nama,nama);
+    put(c.gender,String(data.gender||'').trim());
+    put(c.kelas,kelas);
+    put(c.jenjang,String(data.jenjang||'').trim());
+    put(c.status,String(data.status||'').trim());
+
+    const detail=related.map(x=>x.sheet.getName()+': '+x.rows.length+' baris').join(', ');
+    return {
+      ok:true,
+      message:'Data santri berhasil diperbarui. NIS disinkronkan ke '+totalUpdated+' baris pada '+related.length+' sheet terkait.'+(detail?' Detail: '+detail:''),
+      oldNis:oldNis,newNis:newNis,updatedRows:totalUpdated,
+      updatedSheets:related.map(x=>({sheet:x.sheet.getName(),rows:x.rows.length}))
+    };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /* ===== MODUL HONOR GURU ===== */
