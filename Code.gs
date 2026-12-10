@@ -1222,7 +1222,7 @@ function getSantriDirectory(token){
   const values=sh.getDataRange().getDisplayValues();
   const headers=values[0].map(x=>String(x||'').trim());
   const ix=(...names)=>{for(const n of names){const i=headers.indexOf(n);if(i>=0)return i;}return -1;};
-  const c={nis:ix('NIS','NISN','ID Santri','ID Siswa'),nama:ix('Nama Santri','Nama Siswa','Nama','Nama Lengkap'),gender:ix('Jenis Kelamin','Gender'),kelas:ix('Kelas','Nama Kelas'),jenjang:ix('Jenjang'),status:ix('Status')};
+  const c={nis:ix('NIS','ID Santri','ID Siswa'),nama:ix('Nama Santri','Nama Siswa','Nama','Nama Lengkap'),gender:ix('Jenis Kelamin','Gender'),kelas:ix('Kelas','Nama Kelas'),jenjang:ix('Jenjang'),status:ix('Status')};
   if(c.nama<0) throw new Error('Kolom Nama Santri tidak ditemukan pada sheet '+sh.getName()+'.');
   return values.slice(1).filter(r=>r[c.nama]).map(r=>({nis:c.nis>=0?String(r[c.nis]||''):'',nama:String(r[c.nama]||''),gender:c.gender>=0?String(r[c.gender]||''):'',kelas:c.kelas>=0?String(r[c.kelas]||''):'',jenjang:c.jenjang>=0?String(r[c.jenjang]||''):'',status:c.status>=0?String(r[c.status]||''):'Aktif'}));
 }
@@ -1230,78 +1230,182 @@ function getSantriDirectory(token){
 function updateSantriDirectory(token, originalNis, data){
   const u=getPortalSession_(token);
   if(!portalHasRole_(u,['ADMIN','TU'])) throw new Error('Akses ubah Data Santri hanya untuk ADMIN/TU.');
+
   data=data||{};
   const oldNis=String(originalNis||'').trim();
   const newNis=String(data.nis||'').trim();
   const nama=String(data.nama||'').trim();
   const kelas=String(data.kelas||'').trim();
-  if(!oldNis||!newNis||!nama||!kelas) throw new Error('NIS, Nama Santri, dan Kelas wajib diisi.');
+
+  if(!oldNis||!newNis||!nama||!kelas)
+    throw new Error('NIS, Nama Santri, dan Kelas wajib diisi.');
 
   const lock=LockService.getScriptLock();
   lock.waitLock(30000);
+
   try {
     const ss=SpreadsheetApp.getActive();
-    const sh=ss.getSheetByName('SANTRI')||ss.getSheetByName('SISWA');
-    if(!sh||sh.getLastRow()<2) throw new Error('Sheet SANTRI/SISWA tidak tersedia atau kosong.');
-    const values=sh.getDataRange().getDisplayValues();
+    const master=ss.getSheetByName('SANTRI')||ss.getSheetByName('SISWA');
+
+    if(!master||master.getLastRow()<2)
+      throw new Error('Sheet SANTRI/SISWA tidak tersedia atau kosong.');
+
+    const values=master.getDataRange().getDisplayValues();
     const headers=values[0].map(x=>String(x||'').trim());
-    const ix=(...names)=>{for(const n of names){const i=headers.indexOf(n);if(i>=0)return i;}return -1;};
-    const c={nis:ix('NIS','ID Santri','ID Siswa'),nama:ix('Nama Santri','Nama Siswa','Nama','Nama Lengkap'),gender:ix('Jenis Kelamin','Gender'),kelas:ix('Kelas','Nama Kelas'),jenjang:ix('Jenjang'),status:ix('Status')};
-    if(c.nis<0||c.nama<0||c.kelas<0) throw new Error('Kolom NIS, Nama, atau Kelas tidak ditemukan pada sheet.');
+    const ix=(...names)=>{
+      for(const name of names){
+        const i=headers.indexOf(name);
+        if(i>=0)return i;
+      }
+      return -1;
+    };
+
+    const c={
+      nis:ix('NIS','ID Santri','ID Siswa'),
+      nama:ix('Nama Santri','Nama Siswa','Nama','Nama Lengkap'),
+      gender:ix('Jenis Kelamin','Gender'),
+      kelas:ix('Kelas','Nama Kelas'),
+      jenjang:ix('Jenjang'),
+      status:ix('Status')
+    };
+
+    if(c.nis<0||c.nama<0||c.kelas<0)
+      throw new Error('Kolom NIS, Nama, atau Kelas tidak ditemukan.');
+
     const matches=[];
-    for(let i=1;i<values.length;i++) if(String(values[i][c.nis]||'').trim()===oldNis) matches.push(i+1);
-    if(matches.length!==1) throw new Error(matches.length?'NIS lama terduplikasi; perubahan dibatalkan.':'Santri dengan NIS lama tidak ditemukan. Muat ulang daftar.');
     for(let i=1;i<values.length;i++){
-      if(i+1!==matches[0] && String(values[i][c.nis]||'').trim()===newNis)
-        throw new Error('NIS baru sudah digunakan santri lain.');
+      if(String(values[i][c.nis]||'').trim()===oldNis)
+        matches.push(i+1);
     }
 
-    // Siapkan seluruh sheet terkait yang memiliki kolom identitas santri.
-    // Ini mencakup NILAI, NILAI_HARIAN, absensi santri, tahfidz, dan sheet lain
-    // yang menggunakan header NIS / ID Santri / ID Siswa.
+    if(matches.length!==1)
+      throw new Error(matches.length
+        ?'NIS lama terduplikasi; perubahan dibatalkan.'
+        :'Santri dengan NIS lama tidak ditemukan. Muat ulang daftar.');
+
+    for(let i=1;i<values.length;i++){
+      if(i+1!==matches[0] &&
+        String(values[i][c.nis]||'').trim()===newNis){
+        throw new Error('NIS baru sudah digunakan santri lain.');
+      }
+    }
+
     const related=[];
     if(oldNis!==newNis){
       ss.getSheets().forEach(target=>{
-        if(target.getSheetId()===sh.getSheetId() || target.getLastRow()<2) return;
+        if(target.getSheetId()===master.getSheetId()||
+           target.getLastRow()<2)return;
+
         const lastCol=target.getLastColumn();
-        if(lastCol<1) return;
-        const head=target.getRange(1,1,1,lastCol).getDisplayValues()[0].map(x=>String(x||'').trim());
+        if(lastCol<1)return;
+
+        const head=target.getRange(1,1,1,lastCol)
+          .getDisplayValues()[0]
+          .map(x=>String(x||'').trim());
+
         let col=-1;
-        for(const name of ['NIS','ID Santri','ID Siswa']){col=head.indexOf(name);if(col>=0)break;}
-        if(col<0) return;
+        for(const name of ['NIS','ID Santri','ID Siswa']){
+          col=head.indexOf(name);
+          if(col>=0)break;
+        }
+        if(col<0)return;
+
         const range=target.getRange(2,col+1,target.getLastRow()-1,1);
         const colValues=range.getDisplayValues();
-        const rowIndexes=[];
-        colValues.forEach((r,i)=>{if(String(r[0]||'').trim()===oldNis)rowIndexes.push(i+2);});
-        if(rowIndexes.length) related.push({sheet:target,col:col+1,rows:rowIndexes});
+        const rows=[];
+
+        colValues.forEach((r,i)=>{
+          if(String(r[0]||'').trim()===oldNis)
+            rows.push(i+2);
+        });
+
+        if(rows.length)
+          related.push({sheet:target,col:col+1,rows:rows});
       });
     }
 
-    // Perbarui kolom identitas di semua sheet turunan sebelum memperbarui master.
-    // Hanya sel NIS yang cocok persis yang diubah; nilai dan kolom lain tetap utuh.
-    let totalUpdated=0;
+    // Siapkan seluruh perubahan dan simpan nilai lama sebelum menulis.
+    const changes=[];
+    function addChange(range,newValue){
+      changes.push({
+        range:range,
+        oldValue:range.getValue(),
+        oldFormula:range.getFormula(),
+        newValue:newValue
+      });
+    }
+
     related.forEach(item=>{
-      item.rows.forEach(row=>item.sheet.getRange(row,item.col).setValue(newNis));
-      totalUpdated+=item.rows.length;
+      item.rows.forEach(row=>{
+        addChange(item.sheet.getRange(row,item.col),newNis);
+      });
     });
 
     const row=matches[0];
-    const put=(col,value)=>{if(col>=0)sh.getRange(row,col+1).setValue(value);};
-    put(c.nis,newNis);
-    put(c.nama,nama);
-    put(c.gender,String(data.gender||'').trim());
-    put(c.kelas,kelas);
-    put(c.jenjang,String(data.jenjang||'').trim());
-    put(c.status,String(data.status||'').trim());
+    addChange(master.getRange(row,c.nis+1),newNis);
+    addChange(master.getRange(row,c.nama+1),nama);
+    addChange(master.getRange(row,c.kelas+1),kelas);
 
-    const detail=related.map(x=>x.sheet.getName()+': '+x.rows.length+' baris').join(', ');
+    // Kolom opsional hanya diubah jika pengguna mengisinya.
+    if(c.gender>=0 && String(data.gender||'').trim()!=='')
+      addChange(master.getRange(row,c.gender+1),String(data.gender).trim());
+
+    if(c.jenjang>=0 && String(data.jenjang||'').trim()!=='')
+      addChange(master.getRange(row,c.jenjang+1),String(data.jenjang).trim());
+
+    if(c.status>=0 && String(data.status||'').trim()!=='')
+      addChange(master.getRange(row,c.status+1),String(data.status).trim());
+
+    // Tulis perubahan. Jika gagal, pulihkan semua sel yang sudah diproses.
+    let applied=0;
+    try{
+      changes.forEach(change=>{
+        change.range.setValue(change.newValue);
+        applied++;
+      });
+    }catch(writeError){
+      const rollbackErrors=[];
+
+      for(let i=applied;i>=0;i--){
+        if(i>=changes.length)continue;
+        const change=changes[i];
+        try{
+          if(change.oldFormula)
+            change.range.setFormula(change.oldFormula);
+          else
+            change.range.setValue(change.oldValue);
+        }catch(rollbackError){
+          rollbackErrors.push(String(rollbackError.message||rollbackError));
+        }
+      }
+
+      let message='Penyimpanan gagal. Sistem mencoba mengembalikan data ke kondisi semula. Penyebab: '+String(writeError.message||writeError);
+      if(rollbackErrors.length)
+        message+=' PERHATIAN: Ada '+rollbackErrors.length+' sel yang gagal dipulihkan. Perlu pemeriksaan spreadsheet segera.';
+      else
+        message+=' Pemulihan sel yang telah diproses berhasil dilakukan.';
+
+      throw new Error(message);
+    }
+
+    const totalUpdated=related.reduce((sum,item)=>sum+item.rows.length,0);
+    const detail=related.map(item=>
+      item.sheet.getName()+': '+item.rows.length+' baris'
+    ).join(', ');
+
     return {
       ok:true,
       message:'Data santri berhasil diperbarui. NIS disinkronkan ke '+totalUpdated+' baris pada '+related.length+' sheet terkait.'+(detail?' Detail: '+detail:''),
-      oldNis:oldNis,newNis:newNis,updatedRows:totalUpdated,
-      updatedSheets:related.map(x=>({sheet:x.sheet.getName(),rows:x.rows.length}))
+      oldNis:oldNis,
+      newNis:newNis,
+      updatedRows:totalUpdated,
+      updatedSheets:related.map(item=>({
+        sheet:item.sheet.getName(),
+        rows:item.rows.length
+      }))
     };
-  } finally {
+
+  }finally{
     lock.releaseLock();
   }
 }
@@ -2036,7 +2140,7 @@ function gradeStudents_(){
   if(!sh||sh.getLastRow()<2)return [];
   const v=sh.getDataRange().getDisplayValues(), h=v[0].map(x=>String(x||'').trim());
   const ix=n=>gradeFindCol_(h,n);
-  const iNis=ix(['NIS','NISN','ID Santri','ID Siswa']), iName=ix(['Nama Santri','Nama Siswa','Nama','Nama Lengkap']), iClass=ix(['Kelas','Nama Kelas']), iStatus=ix(['Status']);
+  const iNis=ix(['NIS','ID Santri','ID Siswa']), iName=ix(['Nama Santri','Nama Siswa','Nama','Nama Lengkap']), iClass=ix(['Kelas','Nama Kelas']), iStatus=ix(['Status']);
   if(iName<0||iClass<0)throw new Error('Kolom Nama Santri dan Kelas tidak ditemukan pada sheet '+sh.getName()+'.');
   return v.slice(1).filter(r=>r[iName]&&r[iClass]&&!(iStatus>=0&&['NONAKTIF','KELUAR','LULUS'].includes(String(r[iStatus]).trim().toUpperCase()))).map((r,i)=>({nis:iNis>=0?String(r[iNis]||'').trim():String(i+1),nama:String(r[iName]).trim(),kelas:String(r[iClass]).trim()}));
 }
@@ -2535,7 +2639,7 @@ function getSantriAttendanceSetup(token, selectedDate) {
   const values = source.getDataRange().getDisplayValues();
   const h = values[0].map(x=>String(x||'').trim());
   const find = (...names)=>{ for (const n of names) { const i=h.indexOf(n); if(i>=0)return i; } return -1; };
-  const cNis=find('NIS','ID Santri','NISN','ID Siswa'), cName=find('Nama Santri','Nama Siswa','Nama','Nama Lengkap');
+  const cNis=find('NIS','ID Santri','ID Siswa'), cName=find('Nama Santri','Nama Siswa','Nama','Nama Lengkap');
   const cClass=find('Kelas','Nama Kelas'), cStatus=find('Status'), cJenjang=find('Jenjang');
   if(cName<0) throw new Error('Kolom Nama Santri tidak ditemukan.');
   const students = values.slice(1).filter(r=>r[cName] && (cStatus<0 || !['NONAKTIF','KELUAR','LULUS'].includes(String(r[cStatus]||'').trim().toUpperCase())))
@@ -2557,7 +2661,7 @@ function saveSantriAttendance(token, payload) {
   if(!source||source.getLastRow()<2) throw new Error('Data santri belum tersedia.');
   const sv=source.getDataRange().getDisplayValues(), sh=sv[0].map(x=>String(x||'').trim());
   const col=(...names)=>{for(const n of names){const i=sh.indexOf(n);if(i>=0)return i;}return -1;};
-  const ni=col('NIS','ID Santri','NISN','ID Siswa'), nn=col('Nama Santri','Nama Siswa','Nama','Nama Lengkap'), nc=col('Kelas','Nama Kelas');
+  const ni=col('NIS','ID Santri','ID Siswa'), nn=col('Nama Santri','Nama Siswa','Nama','Nama Lengkap'), nc=col('Kelas','Nama Kelas');
   if(nn<0||ni<0) throw new Error('Kolom NIS dan Nama Santri wajib tersedia pada data santri.');
   const roster=new Map(sv.slice(1).filter(r=>r[nn]).map(r=>[String(r[ni]||'').trim(),{nama:String(r[nn]).trim(),kelas:nc>=0?String(r[nc]||'').trim():''}]));
   const {sh:dest,headers}=santriAttendanceSheet_(), ix=k=>headers.indexOf(k);
@@ -2643,6 +2747,7 @@ function doPost(e) {
     'getSantriAttendanceReport',
     'getSantriAttendanceSetup',
     'getSantriDirectory',
+    'updateSantriDirectory',
     'getSantriSessionAttendanceRoster',
     'getSantriSessionAttendanceSetup',
     'getSavedSoalAI',
@@ -2832,7 +2937,7 @@ function getRingkasanKehadiranPortal(token, selectedDate) {
 const TAHFIDZ_SHEET_='TAHFIDZ_SETORAN';
 const TAHFIDZ_HEADERS_=['ID','Tanggal','NIS','Nama Santri','Kelas','Jenis Setoran','Surah','Ayat Awal','Ayat Akhir','Kelancaran','Tajwid & Makhraj','Catatan','Kode Pembimbing','Nama Pembimbing','Waktu Input'];
 function ensureTahfidzSheet_(){const ss=SpreadsheetApp.getActive();let sh=ss.getSheetByName(TAHFIDZ_SHEET_);if(!sh){sh=ss.insertSheet(TAHFIDZ_SHEET_);sh.appendRow(TAHFIDZ_HEADERS_);sh.setFrozenRows(1);sh.getRange(1,1,1,TAHFIDZ_HEADERS_.length).setFontWeight('bold').setBackground('#173b63').setFontColor('#fff');}return sh;}
-function getTahfidzSantri_(){const ss=SpreadsheetApp.getActive();const sh=ss.getSheetByName('SANTRI')||ss.getSheetByName('SISWA');if(!sh||sh.getLastRow()<2)return [];const v=sh.getDataRange().getDisplayValues(),h=v[0].map(x=>String(x).trim());const ix=(...a)=>{for(const n of a){const i=h.indexOf(n);if(i>=0)return i;}return -1;};const n=ix('Nama Santri','Nama Siswa','Nama','Nama Lengkap'),nis=ix('NIS','NISN','ID Santri','ID Siswa'),k=ix('Kelas','Nama Kelas'),st=ix('Status');if(n<0)throw new Error('Kolom nama santri tidak ditemukan pada sheet '+sh.getName()+'.');return v.slice(1).filter(r=>r[n]&&(!st||!r[st]||/aktif|ya|lulus/i.test(r[st]))).map(r=>({nis:nis>=0?String(r[nis]||''):String(r[n]),nama:String(r[n]),kelas:k>=0?String(r[k]||''):''}));}
+function getTahfidzSantri_(){const ss=SpreadsheetApp.getActive();const sh=ss.getSheetByName('SANTRI')||ss.getSheetByName('SISWA');if(!sh||sh.getLastRow()<2)return [];const v=sh.getDataRange().getDisplayValues(),h=v[0].map(x=>String(x).trim());const ix=(...a)=>{for(const n of a){const i=h.indexOf(n);if(i>=0)return i;}return -1;};const n=ix('Nama Santri','Nama Siswa','Nama','Nama Lengkap'),nis=ix('NIS','ID Santri','ID Siswa'),k=ix('Kelas','Nama Kelas'),st=ix('Status');if(n<0)throw new Error('Kolom nama santri tidak ditemukan pada sheet '+sh.getName()+'.');return v.slice(1).filter(r=>r[n]&&(!st||!r[st]||/aktif|ya|lulus/i.test(r[st]))).map(r=>({nis:nis>=0?String(r[nis]||''):String(r[n]),nama:String(r[n]),kelas:k>=0?String(r[k]||''):''}));}
 function getTahfidzPortalData(token){const u=getPortalSession_(token),role=String(u.peran||'').toUpperCase();if(!['ADMIN','GURU','WALI','SISWA','TU'].includes(role))throw new Error('Akses menu Tahfidz ditolak.');const roster=getTahfidzSantri_(),sh=ensureTahfidzSheet_();let records=[];if(sh.getLastRow()>1){const v=sh.getDataRange().getDisplayValues();records=v.slice(1).filter(r=>r[0]).map(r=>({id:r[0],tanggal:r[1],nis:r[2],nama:r[3],kelas:r[4],jenis:r[5],surah:r[6],ayatAwal:r[7],ayatAkhir:r[8],kelancaran:r[9],tajwid:r[10],catatan:r[11],kodePembimbing:r[12],pembimbing:r[13]}));}if(role==='WALI'||role==='SISWA'){const name=String(u.nama||'').trim().toLowerCase();records=records.filter(x=>String(x.nama).trim().toLowerCase()===name);}return {santri:['ADMIN','GURU'].includes(role)?roster:[],records};}
 function saveTahfidzPortalRecord(token,d){const u=getPortalSession_(token);if(!portalHasRole_(u,['ADMIN','GURU']))throw new Error('Hanya ADMIN dan GURU yang dapat menginput setoran.');d=d||{};const roster=getTahfidzSantri_(),s=roster.find(x=>x.nis===String(d.nis));if(!s)throw new Error('Santri tidak ditemukan atau tidak aktif.');const date=String(d.tanggal||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error('Tanggal setoran tidak valid.');const start=Number(d.ayatAwal),end=Number(d.ayatAkhir);if(!d.surah||!Number.isInteger(start)||!Number.isInteger(end)||start<1||end<start)throw new Error('Surah dan rentang ayat tidak valid.');const jenis=['Hafalan Baru','Murajaah'].includes(d.jenis)?d.jenis:'Hafalan Baru';const sh=ensureTahfidzSheet_();sh.appendRow([Utilities.getUuid(),date,s.nis,s.nama,s.kelas,jenis,String(d.surah).trim(),start,end,String(d.kelancaran||''),String(d.tajwid||''),String(d.catatan||''),String(u.kode||''),String(u.nama||''),new Date()]);return {ok:true,message:'Setoran '+jenis+' untuk '+s.nama+' berhasil disimpan.'};}
 
