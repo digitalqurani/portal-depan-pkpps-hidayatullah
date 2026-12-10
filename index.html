@@ -405,7 +405,17 @@ async function loadSantriAttendanceReport(){
 let SANTRI_DIRECTORY=[], HONOR_SETUP=null;
 async function loadSantriDirectory(){
  const cards=document.getElementById('cards');
- cards.innerHTML=`<div class="card" style="grid-column:1/-1"><h3>Data Induk Santri</h3><p class="muted">Kelola data induk santri. Admin/TU dapat mengubah NIS dan identitas santri. Penghapusan data tidak tersedia.</p><div class="toolbar"><input id="santriSearch" placeholder="Cari NIS / nama santri / kelas" oninput="filterSantriDirectory()"><button class="btnlight" onclick="loadSantriDirectory()">Muat ulang</button></div><div id="santriCount" class="muted">Memuat data...</div><div class="tablewrap"><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>L/P</th><th>Kelas</th><th>Jenjang</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="santriRows"><tr><td colspan="8">Memuat...</td></tr></tbody></table></div></div>`;
+ cards.innerHTML=`<div class="card" style="grid-column:1/-1"><h3>Data Induk Santri</h3><p class="muted">Kelola data induk santri. Admin/TU dapat mengubah NIS dan identitas santri. Penghapusan data tidak tersedia.</p><div class="toolbar"><input id="santriSearch" placeholder="Cari NIS / nama santri / kelas" oninput="filterSantriDirectory()"><button class="btnlight" onclick="loadSantriDirectory()">Muat ulang</button></div><div id="santriCount" class="muted">Memuat data...</div><div class="tablewrap"><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>L/P</th><th>Kelas</th><th>Jenjang</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="santriRows"><tr><td colspan="8">Memuat...</td></tr></tbody></table></div></div>
+ <div id="santriEditForm" class="card" style="display:none;margin-top:16px">
+  <h3>Edit Data Santri</h3><input type="hidden" id="santriOriginalNis">
+  <div class="formgrid">
+   <label>NIS Baru<input id="santriEditNis" required></label><label>Nama Santri<input id="santriEditNama" required></label>
+   <label>Jenis Kelamin<input id="santriEditGender" placeholder="L / P"></label><label>Kelas<input id="santriEditKelas"></label>
+   <label>Jenjang<input id="santriEditJenjang"></label><label>Status<input id="santriEditStatus"></label>
+  </div>
+  <p id="santriEditMsg" class="muted">Silakan ubah data santri.</p>
+  <p><button id="santriSaveBtn" onclick="saveSantriDirectoryUi()">Simpan Perubahan</button> <button type="button" class="btnlight" onclick="closeSantriEdit()">Batal</button></p>
+ </div>`;
  try{SANTRI_DIRECTORY=await call('getSantriDirectory',TOKEN);filterSantriDirectory();}catch(e){document.getElementById('santriRows').innerHTML=`<tr><td colspan="7" class="error">${escapeHtml(e.message||e)}</td></tr>`;}
 }
 function filterSantriDirectory(){
@@ -473,21 +483,6 @@ async function saveSantriDirectoryUi(){
   btn.textContent='Simpan Perubahan';
  }
 }
-<div id="santriEditForm" class="card" style="display:none;margin-top:16px">
-<h3>Edit Data Santri</h3>
-<input type="hidden" id="santriOriginalNis">
-<div class="formgrid">
-<label>NIS Baru<input id="santriEditNis" required></label>
-<label>Nama Santri<input id="santriEditNama" required></label>
-<label>Jenis Kelamin<input id="santriEditGender" placeholder="L / P"></label>
-<label>Kelas<input id="santriEditKelas"></label>
-<label>Jenjang<input id="santriEditJenjang"></label>
-<label>Status<input id="santriEditStatus"></label>
-</div>
-<p id="santriEditMsg" class="muted">Silakan ubah data santri.</p>
-<p><button id="santriSaveBtn" onclick="saveSantriDirectoryUi()">Simpan Perubahan</button>
-<button type="button" class="btnlight" onclick="closeSantriEdit()">Batal</button></p>
-</div>
 async function loadHonorModule(){
  const cards=document.getElementById('cards');cards.innerHTML=`<div class="card" style="grid-column:1/-1"><h3>Rekap Honor Guru</h3><p class="muted">Pencatatan honor per bulan berdasarkan JP terlaksana. Tarif awal mengikuti kebijakan yang ditetapkan Admin/Bendahara.</p><div class="toolbar"><label>Bulan <input type="month" id="honorMonth"></label><button onclick="refreshHonor()">Tampilkan</button></div><div class="stats" id="honorStats"></div><div class="formgrid"><label>Nama Guru<select id="honorTeacher"><option value="">Pilih guru</option></select></label><label>Program<input id="honorProgram" placeholder="Wustho / Ulya / Ula"></label><label>Kelas<input id="honorClass" placeholder="Contoh: VII A"></label><label>Mata Pelajaran<input id="honorSubject" placeholder="Nama mata pelajaran"></label><label>JP terlaksana<input type="number" min="0" id="honorJP" value="0"></label><label>Tarif per JP (Rp)<input type="number" min="0" id="honorRate" value="25000"></label><label>Keterangan<input id="honorNote" placeholder="Catatan (opsional)"></label></div><p><button onclick="saveHonorUi()">Simpan Rekap Honor</button></p><p id="honorMsg" class="muted"></p><div class="tablewrap"><table><thead><tr><th>Bulan</th><th>Nama Guru</th><th>Program</th><th>Kelas</th><th>Mapel</th><th>JP</th><th>Tarif/JP</th><th>Total</th><th>Verifikasi</th></tr></thead><tbody id="honorRows"><tr><td colspan="9">Memuat...</td></tr></tbody></table></div></div>`;
  const now=new Date();document.getElementById('honorMonth').value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
