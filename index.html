@@ -594,9 +594,65 @@ async function saveGradesUi(){if(!GRADE_ROSTER)return;const rows=[...document.qu
  const selected=document.getElementById('gradeSubject').value,mode=selected.startsWith('SYA::')?'syafahi':'regular',idMapel=mode==='syafahi'?selected.slice(5):selected;
  try{const r=await call('saveGradeBatch',TOKEN,{kelas:document.getElementById('gradeClass').value,idMapel,mode,semester:document.getElementById('gradeSemester').value,nilai:rows});document.getElementById('gradeMsg').textContent=r.message;await loadGradeRoster();await loadReport();}catch(e){document.getElementById('gradeMsg').textContent=e.message||String(e);}
 }
-async function loadReport(){const kelas=document.getElementById('gradeClass').value,sem=document.getElementById('gradeSemester').value;if(!kelas)return;const head=document.getElementById('reportHead'),body=document.getElementById('reportRows');body.innerHTML='<tr><td>Memuat leger...</td></tr>';
- try{GRADE_REPORT=await call('getReportData',TOKEN,kelas,sem);const subs=GRADE_REPORT.subjects||[];head.innerHTML='<tr><th>No</th><th>NIS</th><th>Nama Santri</th>'+subs.map(s=>`<th>${escapeHtml(s.nama)}</th>`).join('')+'<th>Rata-rata</th></tr>';body.innerHTML=GRADE_REPORT.students.length?GRADE_REPORT.students.map((s,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(s.nis)}</td><td>${escapeHtml(s.nama)}</td>${s.subjects.map(x=>`<td>${escapeHtml(x.akhir)}</td>`).join('')}<td><b>${escapeHtml(s.average)}</b></td></tr>`).join(''):'<tr><td colspan="'+(subs.length+4)+'">Belum ada santri atau penugasan mapel.</td></tr>';document.getElementById('reportSummary').textContent=`Kelas ${kelas} · Semester ${sem==='1'?'Ganjil':'Genap'} · TA ${GRADE_REPORT.tahun} · Wali kelas: ${GRADE_REPORT.wali||'-'}`;document.getElementById('reportStudent').innerHTML=GRADE_REPORT.students.map(s=>`<option value="${escapeHtml(s.nis)}">${escapeHtml(s.nama)}</option>`).join('');
- }catch(e){body.innerHTML=`<tr><td class="error">${escapeHtml(e.message||e)}</td></tr>`;}
+async function loadReport(){
+  const kelas=document.getElementById('gradeClass').value;
+  const sem=document.getElementById('gradeSemester').value;
+
+  if(!kelas)return;
+
+  const head=document.getElementById('reportHead');
+  const body=document.getElementById('reportRows');
+
+  body.innerHTML='<tr><td>Memuat leger...</td></tr>';
+
+  try{
+    GRADE_REPORT=await call('getReportData',TOKEN,kelas,sem);
+
+    const subs=GRADE_REPORT.subjects||[];
+    const columns=['PH','PTS','PAS','Syafahi','Akhir'];
+
+    head.innerHTML=
+      '<tr><th rowspan="2">No</th>'+
+      '<th rowspan="2">NIS</th>'+
+      '<th rowspan="2">Nama Santri</th>'+
+      subs.map(s=>'<th colspan="5">'+escapeHtml(s.nama)+'</th>').join('')+
+      '<th rowspan="2">Rata-rata</th></tr>'+
+      '<tr>'+
+      subs.map(()=>columns.map(c=>'<th>'+c+'</th>').join('')).join('')+
+      '</tr>';
+
+    body.innerHTML=GRADE_REPORT.students.length?
+      GRADE_REPORT.students.map((s,i)=>
+        '<tr>'+
+        '<td>'+(i+1)+'</td>'+
+        '<td>'+escapeHtml(s.nis)+'</td>'+
+        '<td>'+escapeHtml(s.nama)+'</td>'+
+        s.subjects.map(x=>
+          [x.ph,x.pts,x.pas,x.syafahi,x.akhir]
+            .map(v=>'<td>'+escapeHtml(v)+'</td>').join('')
+        ).join('')+
+        '<td><b>'+escapeHtml(s.average)+'</b></td>'+
+        '</tr>'
+      ).join(''):
+      '<tr><td colspan="'+(subs.length*5+4)+'">Belum ada santri atau nilai untuk kelas ini.</td></tr>';
+
+    document.getElementById('reportSummary').textContent=
+      'Kelas '+kelas+
+      ' · Semester '+(sem==='1'?'Ganjil':'Genap')+
+      ' · TA '+GRADE_REPORT.tahun+
+      ' · Wali kelas: '+(GRADE_REPORT.wali||'-');
+
+    document.getElementById('reportStudent').innerHTML=
+      GRADE_REPORT.students.map(s=>
+        '<option value="'+escapeHtml(s.nis)+'">'+
+        escapeHtml(s.nama)+
+        '</option>'
+      ).join('');
+
+  }catch(e){
+    body.innerHTML=
+      '<tr><td class="error">'+escapeHtml(e.message||e)+'</td></tr>';
+  }
 }
 
 function printStudentReportUi(){
