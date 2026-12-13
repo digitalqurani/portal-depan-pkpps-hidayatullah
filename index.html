@@ -1521,8 +1521,7 @@ async function copyWaNoticeDraft(){
     while ((node = walker.nextNode())) {
       if (node.nodeValue.includes('PORTAL RESMI')) {
         node.nodeValue =
-          'PORTAL RESMI · ' + data.version +
-          ' · Build ' + data.build;
+          'PORTAL RESMI · ' + data.version;
         break;
       }
     }
