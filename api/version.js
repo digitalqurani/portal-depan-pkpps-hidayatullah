@@ -6,7 +6,7 @@ module.exports = (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
 
   res.status(200).json({
-    version: 'V2.01',
+    version: 'V2.02',
     build: commit === 'local' ? 'LOCAL' : commit.substring(0, 7),
     branch
   });
