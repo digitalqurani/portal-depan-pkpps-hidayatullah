@@ -1499,4 +1499,38 @@ async function copyWaNoticeDraft(){
   catch(e){el.focus();el.select();document.execCommand('copy');document.getElementById('waNoticeStatus').textContent='Pesan disalin. Tempelkan ke grup WhatsApp guru.';}
 }
 
-</script></body></html>
+
+</script>
+
+<script>
+(async function tampilkanVersiBuild() {
+  try {
+    const response = await fetch('/api/version', {
+      cache: 'no-store'
+    });
+
+    if (!response.ok) return;
+
+    const data = await response.json();
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT
+    );
+
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue.includes('PORTAL RESMI')) {
+        node.nodeValue =
+          'PORTAL RESMI · ' + data.version +
+          ' · Build ' + data.build;
+        break;
+      }
+    }
+  } catch (error) {
+    console.warn('Informasi versi belum tersedia:', error);
+  }
+})();
+</script>
+</body>
+</html>
+
