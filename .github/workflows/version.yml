@@ -1,0 +1,69 @@
+
+name: Auto Increment Portal Version
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  bump-version:
+    if: "!contains(github.event.head_commit.message, '[skip version]')"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Increment version
+        id: version
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const file = 'api/version.js';
+          let code = fs.readFileSync(file, 'utf8');
+
+          const match = code.match(/version:\s*['"]V(\d+)\.(\d+)['"]/);
+          if (!match) {
+            throw new Error('Format versi pada api/version.js tidak ditemukan');
+          }
+
+          const major = Number(match[1]);
+          const minor = Number(match[2]) + 1;
+          const next = `V${major}.${String(minor).padStart(2, '0')}`;
+
+          code = code.replace(match[0], `version: '${next}'`);
+          fs.writeFileSync(file, code);
+
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${next}\n`);
+          console.log(`Versi baru: ${next}`);
+          NODE
+
+      - name: Commit version update
+        run: |
+          git add api/version.js
+          git commit -m "chore: bump version to ${{ steps.version.outputs.version }} [skip version]"
+          git push origin main
+
+      - name: Trigger Vercel deployment
+        env:
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$VERCEL_DEPLOY_HOOK" ]; then
+            echo "::error::Secret VERCEL_DEPLOY_HOOK belum diatur"
+            exit 1
+          fi
+
+          curl --fail --silent --show-error \
+            --request POST "$VERCEL_DEPLOY_HOOK"
