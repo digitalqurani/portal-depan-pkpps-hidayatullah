@@ -1,5 +1,12 @@
 // Portal API proxy — contract: { action, args } -> Apps Script { ok, data/error }.
 const GAS_URL = process.env.GAS_WEB_APP_URL;
+console.log('[CEK GAS ENV]', {
+  tersedia: !!GAS_URL,
+  tipe: typeof GAS_URL,
+  formatBenar: typeof GAS_URL === 'string' &&
+    /^https:\/\/script\.google\.com\/macros\/s\//.test(GAS_URL),
+  panjang: GAS_URL ? GAS_URL.length : 0
+});
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') { res.setHeader('Allow','POST'); return res.status(405).json({ok:false,error:'Method not allowed'}); }

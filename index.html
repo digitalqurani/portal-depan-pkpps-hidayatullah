@@ -161,12 +161,13 @@
 <div class="toolbar"><label>Kelas <select id="gradeClass" onchange="gradeClassChanged()"></select></label><label>Mata pelajaran <select id="gradeSubject" onchange="loadGradeRoster()"></select></label><label>Semester <select id="gradeSemester" onchange="loadGradeRoster();loadReport()"><option value="1">Ganjil</option><option value="2">Genap</option></select></label><button onclick="loadGradeRoster()">Muat Daftar Nilai</button></div>
 <div class="stats" id="gradeStats"></div><div class="tablewrap"><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>Tugas/Harian (beberapa nilai)</th><th>PTS (30%)</th><th>PAS (40%)</th><th>Nilai Syafahi</th><th>Nilai Akhir</th><th>Catatan</th></tr></thead><tbody id="gradeRows"><tr><td colspan="9">Pilih kelas dan mapel.</td></tr></tbody></table></div>
 <p><button onclick="saveGradesUi()">Simpan Nilai</button> <span id="gradeMsg" class="muted"></span></p>
-<div id="gradeReportSection"><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>Leger & Rapor Kelas</h3><p class="muted">Wali Kelas hanya dapat mencetak rapor kelas yang diampunya. Admin dan TU dapat memilih semua kelas.</p><div class="toolbar"><button class="btnlight" onclick="loadReport()">Tampilkan Leger</button><label>Santri <select id="reportStudent"></select></label><button class="btnlight" onclick="printReportUi()">Cetak Leger Kelas</button><button onclick="printStudentReportUi()">Cetak Rapor Santri</button></div><div id="reportSummary" class="muted"></div><div class="tablewrap"><table><thead id="reportHead"></thead><tbody id="reportRows"><tr><td>Belum dimuat.</td></tr></tbody></table></div></div>
+<div id="gradeReportSection"><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>Leger & Rapor Kelas</h3><p class="muted">Wali Kelas hanya dapat mencetak rapor kelas yang diampunya. Admin dan TU dapat memilih semua kelas.</p><div class="toolbar"><button class="btnlight" onclick="loadReport()">Tampilkan Leger</button><button class="btnlight" onclick="openGradeSubjectSettings()">Pengaturan Mata Pelajaran</button><label>Santri <select id="reportStudent"></select></label><button class="btnlight" onclick="printReportUi()">Cetak Leger Kelas</button><button onclick="printStudentReportUi()">Cetak Rapor Santri</button></div><div id="gradeSubjectSettings" class="card hidden" style="margin:10px 0"><h4>Pengaturan Mata Pelajaran Leger & Rapor</h4><p class="muted">Centang mapel yang ingin ditampilkan. Pengaturan berlaku bersama untuk kelas, semester, dan tahun ajaran yang dipilih. Total, rata-rata, dan peringkat tetap dihitung dari seluruh mapel. Nilai tersimpan tidak dihapus.</p><div id="gradeSubjectChecks" class="formgrid"></div><div class="toolbar"><button onclick="saveGradeSubjectSettings()">Simpan Pengaturan Mapel</button><button class="btnlight" onclick="document.getElementById('gradeSubjectSettings').classList.add('hidden')">Tutup</button><span id="gradeSubjectSettingsMsg" class="muted"></span></div></div><div id="reportSummary" class="muted"></div><div class="tablewrap"><table><thead id="reportHead"></thead><tbody id="reportRows"><tr><td>Belum dimuat.</td></tr></tbody></table></div></div>
 </div>
 
 </div></main></div></div></div>
 <script>
 let TOKEN='',DATA=null,USERS=[],CLASS_MONITOR_TIMER=null;
+let GRADE_SUBJECT_SETTINGS=null;
 // V1.42: diagnostik waktu API. Tidak mengubah payload, hasil, atau alur penyimpanan.
 const PORTAL_API_METRICS = [];
 async function call(fn,...args){
@@ -663,65 +664,61 @@ async function saveGradesUi() {
   }
 }
 
+async function openGradeSubjectSettings(){
+ const kelas=document.getElementById('gradeClass').value,sem=document.getElementById('gradeSemester').value;
+ if(!kelas){alert('Pilih kelas terlebih dahulu.');return;}
+ const panel=document.getElementById('gradeSubjectSettings'),list=document.getElementById('gradeSubjectChecks'),msg=document.getElementById('gradeSubjectSettingsMsg');
+ panel.classList.remove('hidden');list.innerHTML='Memuat daftar mapel...';msg.textContent='';
+ try{
+  GRADE_SUBJECT_SETTINGS=await call('getGradeSubjectVisibility',TOKEN,kelas,sem);
+  const selected=new Set((GRADE_SUBJECT_SETTINGS.visibleIds||[]).map(String));
+  list.innerHTML=(GRADE_SUBJECT_SETTINGS.subjects||[]).map(s=>'<label style="display:flex;flex-direction:row;align-items:center;gap:8px"><input type="checkbox" class="grade-subject-visible" value="'+escapeHtml(s.id)+'" '+(selected.has(String(s.id))?'checked':'')+'> '+escapeHtml(s.nama)+(s.arab?' / '+escapeHtml(s.arab):'')+'</label>').join('')||'<span class="muted">Belum ada mapel pada kelas dan semester ini.</span>';
+ }catch(e){list.innerHTML='<span class="error">'+escapeHtml(e.message||e)+'</span>';}
+}
+async function saveGradeSubjectSettings(){
+ const kelas=document.getElementById('gradeClass').value,sem=document.getElementById('gradeSemester').value;
+ const msg=document.getElementById('gradeSubjectSettingsMsg');
+ const ids=[...document.querySelectorAll('.grade-subject-visible:checked')].map(x=>x.value);
+ try{
+  msg.textContent='Menyimpan...';
+  const result=await call('saveGradeSubjectVisibility',TOKEN,kelas,sem,ids);
+  msg.textContent=result.message||'Pengaturan tersimpan.';
+  await loadReport();
+  document.getElementById('gradeSubjectSettings').classList.remove('hidden');
+ }catch(e){msg.textContent='Gagal menyimpan: '+(e.message||e);}
+}
+
 async function loadReport(){
   const kelas=document.getElementById('gradeClass').value;
   const sem=document.getElementById('gradeSemester').value;
-
   if(!kelas)return;
-
   const head=document.getElementById('reportHead');
   const body=document.getElementById('reportRows');
-
   body.innerHTML='<tr><td>Memuat leger...</td></tr>';
-
   try{
     GRADE_REPORT=await call('getReportData',TOKEN,kelas,sem);
-
     const subs=GRADE_REPORT.subjects||[];
-    const columns=['PH','PTS','PAS','Syafahi','Akhir'];
-
+    const val=v=>(v===null||v===undefined||String(v).trim()==='')?'–':v;
     head.innerHTML=
-      '<tr><th rowspan="2">No</th>'+
-      '<th rowspan="2">NIS</th>'+
-      '<th rowspan="2">Nama Santri</th>'+
-      subs.map(s=>'<th colspan="5">'+escapeHtml(s.nama)+'</th>').join('')+
-      '<th rowspan="2">Rata-rata</th></tr>'+
-      '<tr>'+
-      subs.map(()=>columns.map(c=>'<th>'+c+'</th>').join('')).join('')+
-      '</tr>';
-
+      '<tr><th>No</th><th>NIS</th><th>Nama Santri</th>'+
+      subs.map(s=>'<th>'+escapeHtml(s.nama)+'</th>').join('')+
+      '<th>Total</th><th>Rata-rata</th><th>Peringkat</th></tr>';
     body.innerHTML=GRADE_REPORT.students.length?
       GRADE_REPORT.students.map((s,i)=>
-        '<tr>'+
-        '<td>'+(i+1)+'</td>'+
-        '<td>'+escapeHtml(s.nis)+'</td>'+
-        '<td>'+escapeHtml(s.nama)+'</td>'+
-        s.subjects.map(x=>
-          [x.ph,x.pts,x.pas,x.syafahi,x.akhir]
-            .map(v=>'<td>'+escapeHtml(v)+'</td>').join('')
-        ).join('')+
-        '<td><b>'+escapeHtml(s.average)+'</b></td>'+
-        '</tr>'
+        '<tr><td>'+(i+1)+'</td><td>'+escapeHtml(s.nis)+'</td><td>'+escapeHtml(s.nama)+'</td>'+
+        (s.subjects||[]).map(x=>'<td>'+escapeHtml(val(x.akhir))+'</td>').join('')+
+        '<td><b>'+escapeHtml(val(s.total))+'</b></td>'+
+        '<td><b>'+escapeHtml(val(s.average))+'</b></td>'+
+        '<td>'+escapeHtml(val(s.peringkat))+'</td></tr>'
       ).join(''):
-      '<tr><td colspan="'+(subs.length*5+4)+'">Belum ada santri atau nilai untuk kelas ini.</td></tr>';
-
+      '<tr><td colspan="'+(subs.length+6)+'">Belum ada santri atau nilai untuk kelas ini.</td></tr>';
     document.getElementById('reportSummary').textContent=
-      'Kelas '+kelas+
-      ' · Semester '+(sem==='1'?'Ganjil':'Genap')+
-      ' · TA '+GRADE_REPORT.tahun+
-      ' · Wali kelas: '+(GRADE_REPORT.wali||'-');
-
-    document.getElementById('reportStudent').innerHTML=
-      GRADE_REPORT.students.map(s=>
-        '<option value="'+escapeHtml(s.nis)+'">'+
-        escapeHtml(s.nama)+
-        '</option>'
-      ).join('');
-
-  }catch(e){
-    body.innerHTML=
-      '<tr><td class="error">'+escapeHtml(e.message||e)+'</td></tr>';
-  }
+      'Kelas '+kelas+' · Semester '+(sem==='1'?'Ganjil':'Genap')+
+      ' · TA '+GRADE_REPORT.tahun+' · Wali kelas: '+(GRADE_REPORT.wali||'-');
+    document.getElementById('reportStudent').innerHTML=GRADE_REPORT.students.map(s=>
+      '<option value="'+escapeHtml(s.nis)+'">'+escapeHtml(s.nama)+'</option>'
+    ).join('');
+  }catch(e){body.innerHTML='<tr><td colspan="8" class="error">'+escapeHtml(e.message||e)+'</td></tr>';}
 }
 
 function printStudentReportUi(){
@@ -732,7 +729,7 @@ function printStudentReportUi(){
   const showScore=v=>(v===null||v===undefined||String(v).trim()==='')?'–':esc(v);
   const rows=(s.subjects||[]).map((x,i)=>`<tr><td class="c">${i+1}</td><td class="subject"><div class="ar" dir="rtl">${esc(x.arab)}</div><div class="idn">${esc(x.nama)}</div></td><td class="c">${showScore(x.ph)}</td><td class="c">${showScore(x.pts)}</td><td class="c">${showScore(x.pas)}</td><td class="c">${showScore(x.syafahi)}</td><td class="c score"><b>${showScore(x.akhir)}</b></td><td class="c">${esc(x.predikat||'')}</td><td>${esc(x.catatan)}</td></tr>`).join('');
  const totalSubjects=s.filledSubjects||0;
- const status=totalSubjects===(s.subjects||[]).length?'مُكْتَمِلٌ / Lengkap':'غَيْرُ مُكْتَمِلٍ / Belum lengkap';
+ const status=totalSubjects===(s.allSubjectCount||((s.subjects||[]).length))?'مُكْتَمِلٌ / Lengkap':'غَيْرُ مُكْتَمِلٍ / Belum lengkap';
  const school='مَعْهَدُ الْقُرْآنِ هِدَايَةُ اللهِ كَرِيمُون';
  w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>رَقْمُ النَّتَائِجِ - ${esc(s.nama)}</title><style>
 @page { size: 210mm 330mm; margin: 3mm; }
@@ -858,7 +855,7 @@ tr { break-inside:avoid !important; page-break-inside:avoid !important; }
  <div class="section-title"><span dir="rtl">كَشْفُ الدَّرَجَاتِ</span> | HASIL BELAJAR</div>
   <table class="grades"><colgroup><col style="width:9mm"><col style="width:48mm"><col style="width:14mm"><col style="width:14mm"><col style="width:14mm"><col style="width:14mm"><col style="width:14mm"><col style="width:20mm"><col style="width:57mm"></colgroup><thead><tr><th class="no">No.</th><th class="subject">Mata Pelajaran</th><th>PH</th><th>PTS</th><th>PAS</th><th>Syafahi</th><th class="score">Akhir</th><th class="pred">Predikat</th><th class="remark">Keterangan</th></tr></thead><tbody>${rows||'<tr><td colspan="9" class="c">Belum ada nilai / لَا تُوجَدُ دَرَجَاتٌ</td></tr>'}</tbody></table>
  <div class="section-title"><span dir="rtl">مُلَخَّصُ النَّتَائِجِ</span> | REKAPITULASI NILAI</div>
- <table class="summary"><tr><td class="label"><span dir="rtl">مَجْمُوعُ الدَّرَجَاتِ</span> / Jumlah Nilai</td><td class="c"><b>${esc(s.total||'—')}</b></td><td class="label"><span dir="rtl">الْمُعَدَّلُ الْعَامُّ</span> / Rata-rata</td><td class="c"><b>${esc(s.average||'—')}</b></td></tr><tr><td class="label"><span dir="rtl">الْمَوَادُّ الْمُكْتَمِلَةُ</span> / Mapel bernilai</td><td class="c">${totalSubjects} / ${(s.subjects||[]).length}</td><td class="label"><span dir="rtl">التَّرْتِيبُ الْعَامُّ</span> / Peringkat</td><td class="c">${esc(s.peringkat||'—')}</td></tr><tr><td class="label"><span dir="rtl">حَالَةُ الدِّرَاسَةِ</span> / Status</td><td class="c" colspan="3">${status}</td></tr></table>
+ <table class="summary"><tr><td class="label"><span dir="rtl">مَجْمُوعُ الدَّرَجَاتِ</span> / Jumlah Nilai</td><td class="c"><b>${esc(s.total||'—')}</b></td><td class="label"><span dir="rtl">الْمُعَدَّلُ الْعَامُّ</span> / Rata-rata</td><td class="c"><b>${esc(s.average||'—')}</b></td></tr><tr><td class="label"><span dir="rtl">الْمَوَادُّ الْمُكْتَمِلَةُ</span> / Mapel bernilai</td><td class="c">${totalSubjects} / ${(s.allSubjectCount||((s.subjects||[]).length))}</td><td class="label"><span dir="rtl">التَّرْتِيبُ الْعَامُّ</span> / Peringkat</td><td class="c">${esc(s.peringkat||'—')}</td></tr><tr><td class="label"><span dir="rtl">حَالَةُ الدِّرَاسَةِ</span> / Status</td><td class="c" colspan="3">${status}</td></tr></table>
  <div class="section-title"><span dir="rtl">الْمُوَاظَبَةُ وَالسُّلُوكُ</span> | KEHADIRAN DAN KEPRIBADIAN</div><table class="behavior"><tr><th><span dir="rtl">مَرِيضٌ</span><br>Sakit</th><th><span dir="rtl">إِذْنٌ</span><br>Izin</th><th><span dir="rtl">غِيَابٌ</span><br>Tanpa Keterangan</th><th><span dir="rtl">السُّلُوكُ</span><br>Sikap</th><th><span dir="rtl">الْمُوَاظَبَةُ</span><br>Kedisiplinan</th><th><span dir="rtl">النَّظَافَةُ</span><br>Kebersihan</th></tr><tr><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr></table>
  <div class="section-title"><span dir="rtl">مُلَاحَظَاتُ مُرَبِّي الْفَصْلِ</span> | CATATAN WALI KELAS</div><div class="note">&nbsp;</div>
  <div class="sign"><div><div class="role"><span dir="rtl">وَلِيُّ الْأَمْرِ</span><br>Orang Tua / Wali</div><div class="space"></div><div class="name">(................................)</div></div><div><div class="role"><span dir="rtl">وَلِيُّ الْفَصْلِ</span><br>Wali Kelas</div><div class="space"></div><div class="name">${esc(GRADE_REPORT.wali||'(................................)')}</div></div><div><div class="role"><span dir="rtl">رَئِيسُ الْبَرْنَامَجِ</span><br>Kepala Program</div><div class="space"></div><div class="name">${String(GRADE_REPORT.kelas.jenjang||'').toLowerCase().includes('wustho')?'Ust. Ahmad Fauzan, S.Pd.':'Ust. Zainul Arifin, S.H.I.'}</div></div></div>
@@ -872,7 +869,13 @@ function printReportUi(){
  if(!GRADE_REPORT){alert('Tampilkan leger terlebih dahulu.');return;}
  const w=window.open('','_blank');if(!w){alert('Izinkan pop-up untuk mencetak leger.');return;}
  const r=GRADE_REPORT,subs=r.subjects||[];
- w.document.write(`<html lang="id"><head><meta charset="utf-8"><title>Leger ${escapeHtml(r.kelas.nama)}</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:10px}h2,p{text-align:center;margin:4px}.ar{font-family:"Times New Roman",serif}table{border-collapse:collapse;width:100%;font-size:9px}th,td{border:1px solid #333;padding:4px;text-align:center}td:nth-child(3){text-align:left}th{background:#eee}</style></head><body><h2>KEMENTERIAN AGAMA REPUBLIK INDONESIA<br>PONDOK PESANTREN SALAFIYAH HIDAYATULLAH KARIMUN</h2><p><span class="ar" dir="rtl">كَشْفُ الدَّرَجَاتِ</span> / LEGER NILAI SANTRI<br>Kelas ${escapeHtml(r.kelas.nama)} · Semester ${r.semester==='1'?'Ganjil':'Genap'} · TA ${escapeHtml(r.tahun)}</p><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri / اسم الطالب</th>${subs.map(s=>`<th colspan="5">${escapeHtml(s.nama)}<br><span class="ar" dir="rtl">${escapeHtml(s.arab||'')}</span></th>`).join('')}<th>Rata-rata<br>المعدل</th><th>Peringkat<br>الترتيب</th></tr></thead><tbody>${r.students.map((s,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(s.nis)}</td><td>${escapeHtml(s.nama)}</td>${s.subjects.map(x=>[x.ph,x.pts,x.pas,x.syafahi,x.akhir].map(v=>`<td>${v===null||v===undefined||String(v).trim()===''?'–':escapeHtml(v)}</td>`).join('')).join('')}<td>${escapeHtml(s.average)}</td><td>${escapeHtml(s.peringkat)}</td></tr>`).join('')}</tbody></table><p style="text-align:right;margin-top:25px">Wali Kelas / ولي الفصل<br><br><br>${escapeHtml(r.wali||'')}</p><script>window.onload=()=>window.print()<\\/script></body></html>`);w.document.close();
+ const val=v=>(v===null||v===undefined||String(v).trim()==='')?'–':escapeHtml(v);
+ const header=subs.map(s=>'<th>'+escapeHtml(s.nama)+'<br><span class="ar" dir="rtl">'+escapeHtml(s.arab||'')+'</span></th>').join('');
+ const rows=r.students.map((s,i)=>'<tr><td>'+(i+1)+'</td><td>'+escapeHtml(s.nis)+'</td><td>'+escapeHtml(s.nama)+'</td>'+
+   (s.subjects||[]).map(x=>'<td>'+val(x.akhir)+'</td>').join('')+
+   '<td><b>'+val(s.total)+'</b></td><td><b>'+val(s.average)+'</b></td><td>'+val(s.peringkat)+'</td></tr>').join('');
+ w.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Leger '+escapeHtml(r.kelas.nama)+'</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:10px}h2,p{text-align:center;margin:4px}.ar{font-family:"Times New Roman",serif}table{border-collapse:collapse;width:100%;font-size:9px}th,td{border:1px solid #333;padding:4px;text-align:center}td:nth-child(3){text-align:left}th{background:#eee}</style></head><body><h2>KEMENTERIAN AGAMA REPUBLIK INDONESIA<br>PONDOK PESANTREN SALAFIYAH HIDAYATULLAH KARIMUN</h2><p><span class="ar" dir="rtl">كَشْفُ الدَّرَجَاتِ</span> / LEGER NILAI SANTRI<br>Kelas '+escapeHtml(r.kelas.nama)+' · Semester '+(r.semester==='1'?'Ganjil':'Genap')+' · TA '+escapeHtml(r.tahun)+'</p><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri / اسم الطالب</th>'+header+'<th>Total</th><th>Rata-rata<br>المعدل</th><th>Peringkat<br>الترتيب</th></tr></thead><tbody>'+rows+'</tbody></table><p style="text-align:right;margin-top:25px">Wali Kelas / ولي الفصل<br><br><br>'+escapeHtml(r.wali||'')+'</p><script>window.onload=()=>window.print()<\\/script></body></html>');
+ w.document.close();
 }
 
 async function loadUsers(){const body=document.getElementById('userRows');body.innerHTML='<tr><td colspan="6">Memuat data...</td></tr>';try{USERS=await call('getPortalUsers',TOKEN);filterUsers()}catch(e){body.innerHTML=`<tr><td colspan="6" class="error">${escapeHtml(e.message)}</td></tr>`}}
