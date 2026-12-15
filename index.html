@@ -115,6 +115,133 @@ tbody tr:hover{background:#fafbf7}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
 
+
+
+/* ==========================================================
+   ISLAMIC PREMIUM + MODERN MINIMAL
+   Final visual refinement only — preserves existing behavior.
+   ========================================================== */
+:root{
+  --green:#145640;
+  --green2:#1d7054;
+  --navy:#173f32;
+  --bg:#f6f7f3;
+  --line:#e6eae2;
+  --muted:#758078;
+  --gold:#c3a66b;
+  --ivory:#fffefa;
+  --ink:#24352d;
+  --surface:#ffffff;
+  --shadow:0 5px 20px rgba(24,54,40,.055);
+  --radius:14px;
+}
+body{background:#f6f7f3;color:#24352d;font-family:Inter,"Segoe UI",Arial,sans-serif}
+body:before{opacity:.08;background-size:24px 24px}
+header{
+  background:linear-gradient(105deg,#123f32 0%,#155740 62%,#1d6b50 100%);
+  min-height:68px;padding:12px clamp(16px,3vw,38px);
+  border-bottom:1px solid rgba(205,177,116,.32);
+  box-shadow:0 3px 14px rgba(13,48,35,.10)
+}
+.brand{font-size:14px;letter-spacing:.045em}
+.brand small{font-size:11px;letter-spacing:.015em}
+.wrap{max-width:1580px;padding:clamp(14px,2vw,28px)}
+.layout{grid-template-columns:232px minmax(0,1fr);gap:16px;margin-top:16px}
+.side{
+  top:82px;padding:15px;border-radius:14px;
+  background:#fff;border-color:#e7ebe4;box-shadow:0 3px 14px rgba(24,54,40,.045)
+}
+#who{padding-bottom:12px}
+#role{background:#f1f5ef;border-color:#e3eade;color:#285541;border-radius:7px}
+.nav{gap:4px;margin:12px 0}
+.nav button{
+  min-height:39px;padding:9px 10px;border-radius:8px;
+  background:transparent;color:#42564b;border:1px solid transparent;
+  box-shadow:none;font-size:12px;font-weight:600
+}
+.nav button:hover,.nav button:focus,.nav button:active{
+  background:#eef4ed;color:#145640;border-color:#e3ebdf;transform:none;box-shadow:none
+}
+main{gap:14px}
+.hero{
+  border-radius:15px;padding:22px 24px;
+  background:linear-gradient(110deg,#154b39,#1b6a50);
+  border:1px solid rgba(195,166,107,.30);box-shadow:0 4px 16px rgba(20,70,49,.08)
+}
+.hero:after{right:18px;top:-44px;font-size:145px;color:rgba(235,220,183,.075)}
+.hero h2{font-size:clamp(20px,2.2vw,27px);letter-spacing:-.025em}
+.panel,.stat,.card{
+  border-radius:13px;border-color:#e7ebe4;
+  box-shadow:0 3px 14px rgba(24,54,40,.045)
+}
+.panel{padding:18px}
+.panel h3{font-size:15px;color:#244b39}
+.stats{gap:10px;margin:12px 0}
+.stat{min-height:84px;padding:15px 16px;background:#fff}
+.stat b{font-size:25px;color:#18563f}
+.stat small{font-size:11px;color:#778178}
+.cards{gap:10px}
+.card{padding:14px}
+button{
+  border-radius:8px;background:#185a43;box-shadow:none;
+  transition:background .15s,border-color .15s,transform .15s
+}
+button:hover{filter:none;background:#1d7054;transform:translateY(-1px);box-shadow:0 3px 9px rgba(20,70,49,.10)}
+.btnlight,.nav button{box-shadow:none}
+.toolbar{gap:8px}
+.toolbar input,.toolbar select,.formgrid input,.formgrid select,.formgrid textarea{
+  min-height:38px;border-radius:8px;border-color:#dfe6dd;background:#fff
+}
+.tablewrap{border-radius:10px;border-color:#e7ebe4}
+table{font-size:12px}
+th{background:#f0f4ed;color:#315642}
+th,td{padding:10px 11px;border-bottom-color:#edf0e9}
+.notice{background:#f7f6ef;border-color:#ece6d3;border-radius:9px}
+.login{
+  max-width:440px;padding:30px;border-radius:18px;
+  box-shadow:0 12px 38px rgba(24,65,48,.08)
+}
+.login:after{font-size:14px}
+.admin-dashboard .hero,.teacher-dashboard .hero{
+  background:linear-gradient(110deg,#154b39,#1b6a50);
+  box-shadow:0 4px 16px rgba(20,70,49,.08)
+}
+.admin-dashboard .side,.teacher-dashboard .side{background:#fff}
+.admin-dashboard .nav button,.teacher-dashboard .nav button{
+  background:transparent;color:#42564b;border-color:transparent
+}
+.admin-dashboard .nav button:hover,.teacher-dashboard .nav button:hover{
+  background:#eef4ed;color:#145640;border-color:#e3ebdf
+}
+/* Replace saturated role-specific statistic colors with a calm, consistent palette. */
+.admin-dashboard #stats .stat,.teacher-dashboard #stats .stat{
+  background:#fff!important;color:#18563f!important;
+  border:1px solid #e7ebe4!important;box-shadow:0 3px 14px rgba(24,54,40,.045)!important
+}
+.admin-dashboard #stats .stat small,.admin-dashboard #stats .stat b,
+.teacher-dashboard #stats .stat small,.teacher-dashboard #stats .stat b{color:#18563f!important}
+.admin-dashboard #classMonitoringStats .stat,.teacher-dashboard #classMonitoringStats .stat{
+  background:#f8faf6!important;border:1px solid #e7ebe4!important
+}
+@media(max-width:900px){
+  .layout{grid-template-columns:205px minmax(0,1fr);gap:12px}
+  .side{top:76px}
+}
+@media(max-width:720px){
+  header{position:relative;min-height:60px}
+  .wrap{padding:13px}
+  .layout{grid-template-columns:1fr;gap:12px}
+  .side{position:relative;top:auto}
+  .nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nav button{min-width:0}
+  .panel{padding:14px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cards{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important}
+}
+
 </style><style id="islamic-artistic-enhancement">
 /* Ornamen visual Islami — lapisan tampilan saja; seluruhnya dibatasi ke layar */
 @media screen {
@@ -1669,7 +1796,61 @@ function newPpdbAdminForm(){document.getElementById('ppdbAdminForm').classList.r
 async function savePpdbAdmin(){const d={nama:document.getElementById('paNama').value,nik:document.getElementById('paNik').value,gender:document.getElementById('paGender').value,tempatLahir:document.getElementById('paTempat').value,tanggalLahir:document.getElementById('paTgl').value,jenjang:document.getElementById('paJenjang').value,asalSekolah:document.getElementById('paAsal').value,ayah:document.getElementById('paAyah').value,ibu:document.getElementById('paIbu').value,wa:document.getElementById('paWa').value,alamat:document.getElementById('paAlamat').value};const msg=document.getElementById('ppdbAdminMsg');msg.textContent='Menyimpan...';try{const r=await call('createPpdbAdminEntry',TOKEN,d);msg.textContent='Tersimpan. Nomor pendaftaran: '+r.nomor;document.getElementById('ppdbAdminForm').classList.add('hidden');await loadPpdbAdmin();}catch(e){msg.textContent=e.message;}}
 async function viewPpdb(id){const box=document.getElementById('ppdbDetail');box.classList.remove('hidden');box.innerHTML='Memuat detail...';try{const x=await call('getPpdbDetail',TOKEN,id),docs=await call('getPpdbDocuments',TOKEN,id);const docHtml=docs.length?docs.map(d=>`<li>${escapeHtml(d.jenis)} — <a href="${escapeHtml(d.url)}" target="_blank" rel="noopener">${escapeHtml(d.nama||'Lihat berkas')}</a> <span class="muted">${escapeHtml(d.tanggal||'')}</span></li>`).join(''):'<li>Belum ada berkas yang diunggah.</li>';box.innerHTML=`<h4>${escapeHtml(x.nomor)} · ${escapeHtml(x.nama)}</h4><p class="muted">${escapeHtml(x.jenjang)} · ${escapeHtml(x.status)} · Jalur ${escapeHtml(x.sumber)}</p><div class="formgrid"><div><b>NIK</b><br>${escapeHtml(x.nik||'-')}</div><div><b>Jenis kelamin</b><br>${escapeHtml(x.gender||'-')}</div><div><b>Tempat/tanggal lahir</b><br>${escapeHtml((x.tempatLahir||'-')+' / '+(x.tanggalLahir||'-'))}</div><div><b>Asal sekolah</b><br>${escapeHtml(x.asal||'-')}</div><div><b>Ayah / Ibu</b><br>${escapeHtml((x.ayah||'-')+' / '+(x.ibu||'-'))}</div><div><b>WhatsApp orang tua</b><br>${escapeHtml(x.wa||'-')}</div><div style="grid-column:1/-1"><b>Alamat</b><br>${escapeHtml(x.alamat||'-')}</div></div><hr><b>Berkas terunggah</b><ul>${docHtml}</ul><hr><div class="formgrid"><label>Ubah status<select id="ppdbNewStatus">${['MENUNGGU VERIFIKASI','BERKAS LENGKAP','DALAM SELEKSI','DITERIMA','TIDAK DITERIMA','DAFTAR ULANG'].map(s=>`<option ${s===x.status?'selected':''}>${s}</option>`).join('')}</select></label><label>Catatan seleksi<input id="ppdbNote" value="${escapeHtml(x.catatan||'')}"></label></div><p><button onclick="updatePpdbStatus('${jsq(x.id)}')">Simpan Status</button> <button class="btnlight" onclick="printPpdbReceipt('${jsq(x.id)}')">Cetak Bukti</button></p><p id="ppdbDetailMsg" class="muted"></p>`;}catch(e){box.textContent=e.message;}}
 async function updatePpdbStatus(id){try{const r=await call('updatePpdbStatus',TOKEN,id,document.getElementById('ppdbNewStatus').value,document.getElementById('ppdbNote').value);document.getElementById('ppdbDetailMsg').textContent=r;await loadPpdbAdmin();await viewPpdb(id);}catch(e){document.getElementById('ppdbDetailMsg').textContent=e.message;}}
-async function printPpdbReceipt(id){try{const x=await call('getPpdbDetail',TOKEN,id),w=window.open('','_blank');if(!w)return alert('Izinkan pop-up untuk mencetak.');w.document.write(`<html><head><title>Bukti PPDB ${x.nomor}</title><style>body{font-family:Arial;padding:30px}h2{text-align:center}table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ddd}.label{width:35%;font-weight:bold}</style></head><body><h2>BUKTI PENDAFTARAN SANTRI BARU<br>PKPPS HIDAYATULLAH KARIMUN</h2><p style="text-align:center">Tahun Pelajaran 2027/2028</p><hr><table>${[['Nomor Pendaftaran',x.nomor],['Nama Calon Santri',x.nama],['NIK',x.nik],['Jenjang',x.jenjang],['Asal Sekolah',x.asal],['Tanggal Pendaftaran',x.tanggal],['Status',x.status]].map(a=>`<tr><td class="label">${a[0]}</td><td>${escapeHtml(a[1]||'-')}</td></tr>`).join('')}</table><p>Simpan bukti ini untuk keperluan verifikasi dan seleksi.</p><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();}catch(e){alert(e.message);}}
+async function printPpdbReceipt(id){try{const x=await call('getPpdbDetail',TOKEN,id),w=window.open('','_blank');if(!w)return alert('Izinkan pop-up untuk mencetak.');w.document.write(`<html><head><title>Bukti PPDB ${x.nomor}</title><style>body{font-family:Arial;padding:30px}h2{text-align:center}table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ddd}.label{width:35%;font-weight:bold}</style>
+<style id="islamic-premium-refined">
+/* Refinement: remove oversized circular motifs; retain restrained Islamic geometry. */
+body:before{
+  opacity:.035!important;
+  background-image:
+    repeating-linear-gradient(45deg,transparent 0 26px,rgba(25,83,61,.045) 26px 27px),
+    repeating-linear-gradient(-45deg,transparent 0 26px,rgba(25,83,61,.035) 26px 27px)!important;
+  background-size:38px 38px!important;
+}
+header:after,
+.hero:after,
+.brand:before,
+.stat:after{
+  content:none!important;
+  display:none!important;
+}
+header{
+  background:linear-gradient(105deg,#103f32 0%,#155740 58%,#1d6b50 100%)!important;
+  border-bottom:2px solid #c3a66b!important;
+  box-shadow:0 3px 14px rgba(13,48,35,.09)!important;
+}
+.brand{gap:12px!important;letter-spacing:.035em!important}
+.brand-logo{
+  width:46px!important;height:46px!important;flex-basis:46px!important;
+  border-radius:10px!important;background:#fff!important;padding:3px!important;
+  border:1px solid rgba(195,166,107,.65)!important;
+  box-shadow:0 2px 8px rgba(0,0,0,.12)!important;
+}
+.hero{
+  background:linear-gradient(105deg,#164d3a 0%,#1b654b 100%)!important;
+  border:1px solid rgba(195,166,107,.38)!important;
+  box-shadow:0 5px 18px rgba(20,70,49,.08)!important;
+  overflow:hidden!important;
+}
+.hero:before{
+  content:""!important;display:block!important;position:absolute!important;
+  inset:0 0 0 auto!important;width:min(34%,300px)!important;
+  opacity:.16!important;pointer-events:none!important;
+  background:
+    linear-gradient(45deg,transparent 48.8%,rgba(235,220,183,.7) 49.5%,transparent 50.2%),
+    linear-gradient(-45deg,transparent 48.8%,rgba(235,220,183,.7) 49.5%,transparent 50.2%)!important;
+  background-size:34px 34px!important;
+  mask-image:linear-gradient(90deg,transparent,#000)!important;
+}
+.panel:before{height:2px!important;width:42px!important;opacity:.55!important}
+.stat,.panel,.card{box-shadow:0 3px 12px rgba(24,54,40,.045)!important}
+@media(max-width:720px){
+  .brand{gap:8px!important}
+  .brand-logo{width:38px!important;height:38px!important;flex-basis:38px!important}
+  .hero:before{width:26%!important;background-size:27px 27px!important}
+}
+</style>
+
+</head><body><h2>BUKTI PENDAFTARAN SANTRI BARU<br>PKPPS HIDAYATULLAH KARIMUN</h2><p style="text-align:center">Tahun Pelajaran 2027/2028</p><hr><table>${[['Nomor Pendaftaran',x.nomor],['Nama Calon Santri',x.nama],['NIK',x.nik],['Jenjang',x.jenjang],['Asal Sekolah',x.asal],['Tanggal Pendaftaran',x.tanggal],['Status',x.status]].map(a=>`<tr><td class="label">${a[0]}</td><td>${escapeHtml(a[1]||'-')}</td></tr>`).join('')}</table><p>Simpan bukti ini untuk keperluan verifikasi dan seleksi.</p><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();}catch(e){alert(e.message);}}
 
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function jsq(v){return String(v??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
@@ -1802,6 +1983,149 @@ async function copyWaNoticeDraft(){
   }
 })();
 </script>
+
+<style id="final-clean-islamic-header">
+/* FINAL OVERRIDE: remove legacy wheel/rosette ornaments from the header and hero. */
+html body header::before,
+html body header::after,
+html body header .brand::before,
+html body header .brand::after,
+html body .hero::before,
+html body .hero::after,
+html body .hero > *::before,
+html body .hero > *::after{
+  content:none!important;
+  display:none!important;
+  background-image:none!important;
+  box-shadow:none!important;
+}
+html body header{
+  background:#145640!important;
+  background-image:linear-gradient(110deg,#103f32 0%,#155740 60%,#1b654d 100%)!important;
+  border-bottom:2px solid #c3a66b!important;
+  overflow:hidden!important;
+}
+html body .hero{
+  background:#185a43!important;
+  background-image:linear-gradient(110deg,#164b39 0%,#1b654b 100%)!important;
+  border:1px solid rgba(195,166,107,.45)!important;
+  overflow:hidden!important;
+}
+html body{
+  background:#f7f8f5!important;
+}
+html body .brand-logo{
+  border-radius:9px!important;
+  background:#fff!important;
+  border:1px solid #c3a66b!important;
+  box-shadow:none!important;
+}
+html body .panel,
+html body .stat,
+html body .card,
+html body .side{
+  background-color:#fff!important;
+  box-shadow:0 3px 13px rgba(24,54,40,.045)!important;
+}
+html body .panel{
+  border:1px solid #e6ebe3!important;
+}
+html body .nav button{
+  border-radius:8px!important;
+}
+</style>
+
+
+<style id="islamic-identity-emerald-gold">
+/* Hidayatullah identity: emerald, restrained gold, geometric Islamic lattice. */
+html body header{
+  position:relative!important;
+  isolation:isolate!important;
+  color:#fff!important;
+  background-color:#104633!important;
+  background-image:
+    linear-gradient(105deg,rgba(10,53,39,.97),rgba(20,86,61,.94))!important;
+  border-bottom:2px solid #c5a568!important;
+}
+html body header::before{
+  content:""!important;
+  display:block!important;
+  position:absolute!important;
+  z-index:-1!important;
+  inset:0 0 0 auto!important;
+  width:min(42%,460px)!important;
+  opacity:.20!important;
+  pointer-events:none!important;
+  background:
+    repeating-linear-gradient(45deg,transparent 0 13px,rgba(224,198,143,.52) 13px 14px,transparent 14px 27px),
+    repeating-linear-gradient(-45deg,transparent 0 13px,rgba(224,198,143,.42) 13px 14px,transparent 14px 27px)!important;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 42%,#000 100%)!important;
+  mask-image:linear-gradient(90deg,transparent 0%,#000 42%,#000 100%)!important;
+}
+html body header::after{
+  content:none!important;
+  display:none!important;
+}
+html body .hero{
+  position:relative!important;
+  isolation:isolate!important;
+  overflow:hidden!important;
+  background:#15543e!important;
+  background-image:linear-gradient(110deg,#124b37 0%,#1b6549 100%)!important;
+  border:1px solid rgba(197,165,104,.55)!important;
+}
+html body .hero::before{
+  content:""!important;
+  display:block!important;
+  position:absolute!important;
+  z-index:-1!important;
+  inset:0 0 0 auto!important;
+  width:180px!important;
+  opacity:.16!important;
+  pointer-events:none!important;
+  background:
+    repeating-linear-gradient(45deg,transparent 0 10px,rgba(232,211,165,.8) 10px 11px,transparent 11px 21px),
+    repeating-linear-gradient(-45deg,transparent 0 10px,rgba(232,211,165,.7) 10px 11px,transparent 11px 21px)!important;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000)!important;
+  mask-image:linear-gradient(90deg,transparent,#000)!important;
+}
+html body .hero::after{content:none!important;display:none!important}
+html body .brand-logo{
+  display:block!important;
+  object-fit:contain!important;
+  background:#fff!important;
+  border:1px solid #c5a568!important;
+  border-radius:10px!important;
+  padding:3px!important;
+}
+html body .nav button:hover,
+html body .nav button:focus{
+  background:#edf4ee!important;
+  border-color:#dce8dc!important;
+  color:#145640!important;
+}
+html body .nav button.active,
+html body .nav button[aria-current="page"]{
+  background:#f5f0e4!important;
+  color:#145640!important;
+  border:1px solid #c5a568!important;
+}
+html body .panel h3,
+html body .section-title{color:#174f3a!important}
+html body .panel,
+html body .stat,
+html body .card{
+  border-color:#e6e9e1!important;
+  background:#fff!important;
+}
+html body .gold-accent,
+html body .accent-gold{color:#b18c4e!important}
+@media(max-width:720px){
+  html body header::before{width:38%!important;opacity:.12!important}
+  html body .hero::before{width:110px!important;opacity:.10!important}
+}
+</style>
+
 </body>
 </html>
 
