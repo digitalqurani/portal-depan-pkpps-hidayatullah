@@ -750,6 +750,26 @@ html, body {
   direction: ltr !important; writing-mode: horizontal-tb !important;
   overflow: visible !important;
 }
+.report-watermark {
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  display: block !important;
+  width: 108mm !important;
+  height: 108mm !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  opacity: .065 !important;
+  filter: grayscale(1) !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+}
+.page > *:not(.report-watermark) {
+  position: relative !important;
+  z-index: 1 !important;
+}
 .masthead-table {
   display: table !important; width: 204mm !important; max-width: 204mm !important;
   table-layout: fixed !important; border-collapse: collapse !important;
@@ -862,7 +882,19 @@ tr { break-inside:avoid !important; page-break-inside:avoid !important; }
  </main><div class="print-actions" style="text-align:center;margin:5mm 0;font:10pt Arial,sans-serif"><button type="button" onclick="window.print()" style="padding:7px 16px;border:0;border-radius:4px;background:#17634c;color:#fff;cursor:pointer">Cetak / Simpan PDF</button></div><script>
  const readyToPrint=async()=>{try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;const imgs=[...document.images];await Promise.all(imgs.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;})));}catch(e){} };
  window.addEventListener('load',async()=>{await readyToPrint();document.documentElement.classList.add('print-ready');});
-<\/script><style>@media print{.print-actions{display:none!important}}</style></body></html>`);w.document.close();
+<\/script><style>@media print{.print-actions{display:none!important}}</style></body></html>`);const reportPage = w.document.querySelector('.page');
+const officialLogo = w.document.querySelector('.masthead-table .school-logo');
+if (reportPage && officialLogo) {
+  const watermark = officialLogo.cloneNode(true);
+  watermark.removeAttribute('class');
+  watermark.className = 'report-watermark';
+  watermark.alt = '';
+  watermark.setAttribute('aria-hidden', 'true');
+  reportPage.insertBefore(watermark, reportPage.firstChild);
+}
+w.document.close();
+
+
 }
 
 function printReportUi(){
