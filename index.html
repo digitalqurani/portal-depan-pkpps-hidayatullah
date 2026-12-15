@@ -508,7 +508,7 @@ async function submitNewClass(){const data={id:document.getElementById('newClass
 let GRADE_SETUP=null,GRADE_ROSTER=null,GRADE_REPORT=null;
 async function loadGradeModule(){
  const msg=document.getElementById('gradeMsg');msg.textContent='Memuat data kelas, mapel, dan santri...';
- try{GRADE_SETUP=await call('getGradeSetup',TOKEN);const tuReadOnly=String(DATA.user.peran).toUpperCase()==='TU';const saveBtn=document.querySelector('#gradePanel button[onclick="saveGradesUi()"]');if(saveBtn)saveBtn.classList.toggle('hidden',tuReadOnly);const gradeTable=document.querySelector('#gradePanel table');const cls=document.getElementById('gradeClass');cls.innerHTML=(GRADE_SETUP.classes||[]).map(c=>`<option value="${escapeHtml(c.nama)}">${escapeHtml(c.nama)} · ${escapeHtml(c.jenjang)}</option>`).join('');
+ try{GRADE_SETUP=await call('getGradeSetup',TOKEN);const tuReadOnly=String(DATA.user.peran).toUpperCase()==='TU';const saveBtn=document.querySelector('#gradePanel button[onclick="saveGradesUi()"]');if(saveBtn)saveBtn.classList.remove('hidden');const gradeTable=document.querySelector('#gradePanel table');const cls=document.getElementById('gradeClass');cls.innerHTML=(GRADE_SETUP.classes||[]).map(c=>`<option value="${escapeHtml(c.nama)}">${escapeHtml(c.nama)} · ${escapeHtml(c.jenjang)}</option>`).join('');
  if(!cls.options.length){msg.textContent='Belum ada kelas yang dapat diakses akun ini.';return;}gradeClassChanged();msg.textContent='Data akademik siap.';
  }catch(e){msg.textContent=e.message||String(e);}
 }
