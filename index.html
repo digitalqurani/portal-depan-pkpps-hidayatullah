@@ -441,22 +441,22 @@ th,td{padding:10px 11px;border-bottom-color:#edf0e9}
 </div>
 
 <div class="panel hidden" id="gradePanel">
-<h3>Nilai & Rapor Santri</h3><p class="muted">Guru menginput nilai sesuai penugasan mapel; Admin dapat memilih semua mapel; Walas dapat mengoreksi nilai untuk kelasnya. Input dan koreksi Ujian Syafahi hanya untuk Admin dan Wali Kelas; Guru hanya menginput mapel reguler sesuai penugasan.</p>
+<h3>Nilai & Rapor Santri</h3><p class="muted">Guru menginput nilai sesuai penugasan mapel; akun Guru+TU dan Admin dapat memilih semua kelas/mapel; Wali Kelas dapat mengoreksi nilai untuk kelasnya. Input/koreksi Ujian Syafahi tersedia bagi Admin, TU, dan Wali Kelas pada kelas yang diampu.</p>
 <div class="toolbar"><label>Kelas <select id="gradeClass" onchange="gradeClassChanged()"></select></label><label>Mata pelajaran <select id="gradeSubject" onchange="loadGradeRoster()"></select></label><label>Semester <select id="gradeSemester" onchange="loadGradeRoster();loadReport()"><option value="1">Ganjil</option><option value="2">Genap</option></select></label><button onclick="loadGradeRoster()">Muat Daftar Nilai</button></div>
 <div class="stats" id="gradeStats"></div>
 <div class="card hidden" id="gradeEditor" style="margin:12px 0">
  <h4 id="gradeEditorTitle">Edit Nilai Santri</h4>
  <div class="formgrid">
   <label>PH / Tugas (pisahkan koma)<input id="gradeEditTugas" placeholder="80, 85, 90"></label>
-  <label>PTS (Reguler 30% · Syafahi 25%)<input id="gradeEditPts" type="number" min="0" max="100" step="0.01"></label>
-  <label>PAS (Reguler 40% · Syafahi 35%)<input id="gradeEditPas" type="number" min="0" max="100" step="0.01"></label>
-  <label>Nilai Syafahi (25%)<input id="gradeEditSyafahi" type="number" min="0" max="100" step="0.01"></label>
+  <label>PTS (Reguler 30%; tidak digunakan untuk Syafahi)<input id="gradeEditPts" type="number" min="0" max="100" step="0.01"></label>
+  <label>PAS (Reguler 40%; tidak digunakan untuk Syafahi)<input id="gradeEditPas" type="number" min="0" max="100" step="0.01"></label>
+  <label>Nilai Syafahi (100% nilai akhir)<input id="gradeEditSyafahi" type="number" min="0" max="100" step="0.01"></label>
   <label style="grid-column:1/-1">Catatan<input id="gradeEditCatatan" placeholder="Catatan"></label>
   <label style="grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:8px"><input id="gradeClearTasks" type="checkbox" style="min-width:auto"> Kosongkan seluruh rincian tugas aktif (data lama tetap diarsipkan)</label>
  </div>
  <p><button onclick="saveGradesUi()">Simpan Nilai</button> <button class="btnlight" onclick="cancelGradeEdit()">Batal</button> <span id="gradeMsg" class="muted"></span></p>
 </div>
-<div class="tablewrap"><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>Tugas/Harian (beberapa nilai)</th><th>PTS (Reguler 30% / Syafahi 25%)</th><th>PAS (Reguler 40% / Syafahi 35%)</th><th>Nilai Syafahi (25%)</th><th>Nilai Akhir</th><th>Catatan</th><th>Aksi</th></tr></thead><tbody id="gradeRows"><tr><td colspan="10">Pilih kelas dan mapel.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>Tugas/Harian (beberapa nilai)</th><th>PTS (Reguler 30%; Syafahi tidak digunakan)</th><th>PAS (Reguler 40%; Syafahi tidak digunakan)</th><th>Nilai Syafahi (100% nilai akhir)</th><th>Nilai Akhir</th><th>Catatan</th><th>Aksi</th></tr></thead><tbody id="gradeRows"><tr><td colspan="10">Pilih kelas dan mapel.</td></tr></tbody></table></div>
 <div id="gradeReportSection"><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>Leger & Rapor Kelas</h3><p class="muted">Wali Kelas hanya dapat mencetak rapor kelas yang diampunya. Admin dan TU dapat memilih semua kelas.</p><div class="toolbar"><button class="btnlight" onclick="loadReport()">Tampilkan Leger</button><button class="btnlight" onclick="openGradeSubjectSettings()">Pengaturan Mata Pelajaran</button><label>Santri <select id="reportStudent"></select></label><button class="btnlight" onclick="printReportUi()">Cetak Leger Kelas</button><button onclick="printStudentReportUi()">Cetak Rapor Santri</button></div><div id="gradeSubjectSettings" class="card hidden" style="margin:10px 0"><h4>Pengaturan Mata Pelajaran Leger & Rapor</h4><p class="muted">Centang mapel yang ingin ditampilkan. Pengaturan berlaku bersama untuk kelas, semester, dan tahun ajaran yang dipilih. Total, rata-rata, dan peringkat tetap dihitung dari seluruh mapel. Nilai tersimpan tidak dihapus.</p><div id="gradeSubjectChecks" class="formgrid"></div><div class="toolbar"><button onclick="saveGradeSubjectSettings()">Simpan Pengaturan Mapel</button><button class="btnlight" onclick="document.getElementById('gradeSubjectSettings').classList.add('hidden')">Tutup</button><span id="gradeSubjectSettingsMsg" class="muted"></span></div></div><div id="reportSummary" class="muted"></div><div class="tablewrap"><table><thead id="reportHead"></thead><tbody id="reportRows"><tr><td>Belum dimuat.</td></tr></tbody></table></div></div>
 </div>
 
@@ -512,7 +512,8 @@ function render(){
  document.getElementById('role').textContent=assignedRoles.join(' + ');
  document.getElementById('who').textContent=u.username;
  document.getElementById('nav').innerHTML=DATA.menus.map(m=>`<button onclick="showModule('${m.replace(/'/g,"\'") }')">${m}</button>`).join('');
- if(role==='GURU' && DATA.user.isWaliKelas && !DATA.menus.some(m=>String(m).toLowerCase()==='nilai & rapor')){
+ const hasGradeMenu=(DATA.menus||[]).some(m=>['nilai & rapor','input nilai','rapor wali kelas'].includes(String(m).trim().toLowerCase()));
+ if(userHasRole('GURU','TU') && !hasGradeMenu){
   document.getElementById('nav').innerHTML += `<button onclick="showModule('Nilai & Rapor')">Nilai & Rapor</button>`;
  }
  if(userHasRole('ADMIN','TU','GURU')){
@@ -804,7 +805,7 @@ async function submitNewClass(){const data={id:document.getElementById('newClass
 let GRADE_SETUP=null,GRADE_ROSTER=null,GRADE_REPORT=null,GRADE_EDIT_NIS=null;
 async function loadGradeModule(){
  const msg=document.getElementById('gradeMsg');msg.textContent='Memuat data kelas, mapel, dan santri...';
- try{GRADE_SETUP=await call('getGradeSetup',TOKEN);const tuReadOnly=String(DATA.user.peran).toUpperCase()==='TU';const saveBtn=document.querySelector('#gradePanel button[onclick="saveGradesUi()"]');if(saveBtn)saveBtn.classList.toggle('hidden',tuReadOnly);const gradeTable=document.querySelector('#gradePanel table');const cls=document.getElementById('gradeClass');cls.innerHTML=(GRADE_SETUP.classes||[]).map(c=>`<option value="${escapeHtml(c.nama)}">${escapeHtml(c.nama)} · ${escapeHtml(c.jenjang)}</option>`).join('');
+ try{GRADE_SETUP=await call('getGradeSetup',TOKEN);const saveBtn=document.querySelector('#gradePanel button[onclick="saveGradesUi()"]');if(saveBtn)saveBtn.classList.remove('hidden');const gradeTable=document.querySelector('#gradePanel table');const cls=document.getElementById('gradeClass');cls.innerHTML=(GRADE_SETUP.classes||[]).map(c=>`<option value="${escapeHtml(c.nama)}">${escapeHtml(c.nama)} · ${escapeHtml(c.jenjang)}</option>`).join('');
  if(!cls.options.length){msg.textContent='Belum ada kelas yang dapat diakses akun ini.';return;}gradeClassChanged();msg.textContent='Data akademik siap.';
  }catch(e){msg.textContent=e.message||String(e);}
 }
@@ -824,7 +825,7 @@ function gradeClassChanged(){
  // semua mapel aktif pada kelas waliannya. Guru biasa tetap mengikuti penugasan.
  let subjects=[];
  const isHomeroomTeacher=userHasRole('WALI_KELAS')&&!!DATA.user.isWaliKelas || (userHasRole('GURU')&&!!DATA.user.isWaliKelas);
- if(role==='GURU'&&!isHomeroomTeacher){
+ if(role==='GURU'&&!userHasRole('TU')&&!isHomeroomTeacher){
    const assigned=(GRADE_SETUP.assignments||[]).filter(a=>
      a.kelas===kelas ||
      (GRADE_SETUP.classes||[]).some(c=>c.nama===kelas&&a.kelas===c.id)
@@ -885,7 +886,7 @@ async function loadGradeRoster(){
  body.innerHTML='<tr><td colspan="9">Memuat...</td></tr>';
  cancelGradeEdit();
  try{GRADE_ROSTER=await call('getGradeRoster',TOKEN,kelas,id,sem,mode);const a=GRADE_ROSTER.students||[];document.getElementById('gradeStats').innerHTML=[['Santri',a.length],['Nilai terisi',a.filter(x=>x.tugasList!==''||x.pts!==''||x.pas!==''||x.syafahi!=='').length],['Mapel',GRADE_ROSTER.subject.nama]].map(x=>`<div class="stat"><small>${escapeHtml(x[0])}</small><b style="font-size:18px">${escapeHtml(x[1])}</b></div>`).join('');
- body.innerHTML=a.length?a.map((x,i)=>`<tr data-nis="${escapeHtml(x.nis)}"><td>${i+1}</td><td>${escapeHtml(x.nis)}</td><td>${escapeHtml(x.nama)}</td><td>${escapeHtml(x.tugasList||x.ph||'-')}<small style="display:block">Rata-rata: ${escapeHtml(x.tugasRata||x.ph||'-')}</small></td><td>${escapeHtml(x.pts||'-')}</td><td>${escapeHtml(x.pas||'-')}</td><td>${escapeHtml(x.syafahi||'-')}</td><td>${escapeHtml(x.nilaiAkhir||'-')}</td><td>${escapeHtml(x.catatan||'-')}</td><td><button class="btnsmall" ${String(DATA.user.peran||'').toUpperCase()==='TU'?'disabled':''} onclick="editGradeStudent('${String(x.nis).replace(/'/g,"\\'")}')">Edit</button></td></tr>`).join(''):'<tr><td colspan="10">Belum ada data santri di kelas ini.</td></tr>';
+ body.innerHTML=a.length?a.map((x,i)=>`<tr data-nis="${escapeHtml(x.nis)}"><td>${i+1}</td><td>${escapeHtml(x.nis)}</td><td>${escapeHtml(x.nama)}</td><td>${escapeHtml(x.tugasList||x.ph||'-')}<small style="display:block">Rata-rata: ${escapeHtml(x.tugasRata||x.ph||'-')}</small></td><td>${escapeHtml(x.pts||'-')}</td><td>${escapeHtml(x.pas||'-')}</td><td>${escapeHtml(x.syafahi||'-')}</td><td>${escapeHtml(x.nilaiAkhir||'-')}</td><td>${escapeHtml(x.catatan||'-')}</td><td><button class="btnsmall" ${(userHasRole('TU')&&!userHasRole('GURU'))?'disabled':''} onclick="editGradeStudent('${String(x.nis).replace(/'/g,"\\'")}')">Edit</button></td></tr>`).join(''):'<tr><td colspan="10">Belum ada data santri di kelas ini.</td></tr>';
  }catch(e){body.innerHTML=`<tr><td colspan="10" class="error">${escapeHtml(e.message||e)}</td></tr>`;}
 }
 

@@ -11,7 +11,7 @@ async function createJob(request,env,u){
  if(!env.FAL_KEY)throw new Error("Secret FAL_KEY belum diatur.");
  if(!env.FAL_MODEL_ID)throw new Error("FAL_MODEL_ID belum dipilih.");
  const b=await request.json(), prompt=String(b.prompt||"").trim(), duration=Number(b.duration||5);
- if(prompt.length<8||prompt.length>4000)throw new Error("Prompt harus 8–4000 karakter.");
+ if(prompt.length<8||prompt.length>4000)throw new Error("Prompt harus 8-4000 karakter.");
  if(![5,10].includes(duration))throw new Error("Durasi uji hanya 5 atau 10 detik.");
  const ratio=["16:9","9:16","1:1"].includes(b.aspect_ratio)?b.aspect_ratio:"16:9";
  const r=await fetch("https://queue.fal.run/"+env.FAL_MODEL_ID,{method:"POST",headers:{"authorization":"Key "+env.FAL_KEY,"content-type":"application/json"},body:JSON.stringify({prompt,duration:String(duration),aspect_ratio:ratio,resolution:"720p",enable_safety_checker:true})});
@@ -54,7 +54,7 @@ export default {async fetch(request,env){
    const u=await getIdentity(request,env), job=await createJob(request,env,u);
    return json({ok:true,data:job},202);
   }
-  const m=url.pathname.match(/^\\/api\\/video\\/jobs\\/([a-f0-9-]+)$/i);
+  const m=url.pathname.match(/^\/api\/video\/jobs\/([a-f0-9-]+)$/i);
   if(m&&request.method==="GET"){
    const u=await getIdentity(request,env), job=await readJob(m[1],u,env);
    return job?json({ok:true,data:job}):json({ok:false,error:"Pekerjaan tidak ditemukan."},404);
