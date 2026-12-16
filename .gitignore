@@ -5,3 +5,5 @@ arsip-lokal/
 # Cache dan konfigurasi lokal
 .wrangler/
 .vscode/
+
+.env*

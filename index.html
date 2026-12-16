@@ -1,4 +1,4 @@
-<!doctype html><html lang="id"><head><base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Portal Terpadu PKPPS</title>
+<!doctype html><html lang="id"><head><base target="_top"><meta charset="utf-8"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Portal Terpadu PKPPS</title>
 <style>
 :root{--green:#125c47;--green2:#18765a;--navy:#173b63;--bg:#f3f7f5;--line:#dce7e2;--muted:#667987}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:#1b2d39}header{background:linear-gradient(110deg,#103b31,#176b50);color:white;padding:16px 22px;display:flex;justify-content:space-between;align-items:center}.brand{font-weight:bold}.brand small{display:block;font-weight:normal;color:#d9eee5;margin-top:4px}.wrap{max-width:1120px;margin:auto;padding:22px}.login{max-width:430px;margin:45px auto;background:white;padding:25px;border:1px solid var(--line);border-radius:16px}.login input{width:100%;padding:12px;border:1px solid #cbd8d2;border-radius:8px;margin:7px 0 15px}button{background:var(--green);color:white;border:0;border-radius:8px;padding:11px 15px;cursor:pointer;font-weight:bold}.muted{color:var(--muted);font-size:13px}.hidden{display:none!important}.hero{background:linear-gradient(120deg,#164b3e,#1a7557);color:white;padding:22px;border-radius:15px}.layout{display:grid;grid-template-columns:220px 1fr;gap:14px;margin-top:15px}.side,.panel,.stat{background:white;border:1px solid var(--line);border-radius:13px;padding:15px}.nav button{display:block;width:100%;text-align:left;margin:5px 0;background:#edf5f0;color:#245344}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}.stat small{color:var(--muted)}.stat b{display:block;font-size:24px;color:var(--navy)}.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.toolbar input,.toolbar select,.formgrid input,.formgrid select{padding:10px;border:1px solid #cbd8d2;border-radius:7px;min-width:150px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}th{background:#edf5f0;color:#245344}.btnsmall{padding:7px 9px;font-size:12px;margin:2px}.btnlight{background:#e8f0ec;color:#245344}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.formgrid label{font-size:13px;display:flex;flex-direction:column;gap:5px}.statuson{color:#137547;font-weight:bold}.statusoff{color:#b42318;font-weight:bold}.notice{padding:10px;background:#f0f6f2;border-radius:8px;margin:10px 0;font-size:13px}.card{border:1px solid var(--line);border-radius:10px;padding:14px}.error{color:#b42318}.main-dashboard{display:grid;gap:14px}.teacher-dashboard .hero{background:linear-gradient(120deg,#174b86,#2475c8);box-shadow:0 5px 18px rgba(30,80,140,.12)}.teacher-dashboard .side{box-shadow:0 2px 10px rgba(25,55,85,.06)}.teacher-dashboard .nav button{background:#f1f5fa;color:#34445b;border-radius:8px}.teacher-dashboard .nav button:hover{background:#dceafa;color:#155ca5}.teacher-dashboard .panel{box-shadow:0 2px 9px rgba(20,50,80,.06);border-color:#e5ebf2}.teacher-dashboard #stats .stat{border:0;border-radius:11px;padding:17px;color:white;min-height:92px;box-shadow:0 3px 8px rgba(0,0,0,.08)}.teacher-dashboard #stats .stat:nth-child(1){background:#f00652}.teacher-dashboard #stats .stat:nth-child(2){background:#f36b18}.teacher-dashboard #stats .stat:nth-child(3){background:#09b9d5}.teacher-dashboard #stats .stat:nth-child(4){background:#8b13d4}.teacher-dashboard #stats .stat small,.teacher-dashboard #stats .stat b{color:white}.teacher-dashboard #dashboardClassMonitoringPanel{background:#fff}.teacher-dashboard #classMonitoringPanel{border:0!important;padding:0!important}.teacher-dashboard #classMonitoringStats .stat{background:#f5f8fc;border:1px solid #e8eef5}.teacher-dashboard #classMonitoringChart .card{border-color:#e5ebf2;box-shadow:0 2px 8px rgba(20,50,80,.05);min-height:250px}.teacher-dashboard #module{color:#20334c} .teacher-dashboard .stat b{font-size:25px}
@@ -22,7 +22,7 @@
 @media(max-width:720px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.teacher-dashboard #classMonitoringChart{grid-template-columns:repeat(2,minmax(0,1fr))!important}.teacher-dashboard #classMonitoringChart .card{padding:10px}.teacher-dashboard #classMonitoringChart [role=img]{width:112px!important;height:112px!important}.teacher-dashboard #classMonitoringChart [role=img]>div{width:74px!important;height:74px!important}}
 
 /* ==========================================================
-   HIDAYATULLAH KARIMUN — MODERN ISLAMIC PROFESSIONAL UI
+   HIDAYATULLAH KARIMUN â€” MODERN ISLAMIC PROFESSIONAL UI
    Visual-only layer: no markup, JS, API, auth or data changes.
    ========================================================== */
 :root{
@@ -115,6 +115,17 @@ tbody tr:hover{background:#fafbf7}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
 
+
+/* Arabic typography and bidirectional isolation */
+.ar, .arabic, .subject .ar, [lang="ar"], [dir="rtl"] {
+  font-family: "Noto Naskh Arabic", "Amiri", serif !important;
+  direction: rtl !important;
+  unicode-bidi: isolate !important;
+  text-align: right;
+  line-height: 1.7;
+  font-feature-settings: "kern" 1, "liga" 1, "mark" 1, "mkmk" 1;
+}
+.ar, .arabic, .subject .ar { display: inline-block; }
 </style></head><body><header><div class="brand">PKPPS HIDAYATULLAH KARIMUN<small>Portal Sistem Manajemen Terpadu · TA 2026/2027</small></div><span>PORTAL RESMI · V2.00</span></header>
 <div class="wrap"><div id="login" class="login"><h2>Login Pengguna</h2><p class="muted">Gunakan username dan PIN dari admin/Tata Usaha.</p><label>Username</label><input id="username" autocomplete="username"><label>PIN</label><input id="pin" type="password" autocomplete="current-password"><button type="button" onclick="prosesLoginPortal()">Masuk</button><p id="err" class="error"></p></div>
 <div id="app" class="hidden"><div class="hero"><h2 id="welcome">Dashboard</h2><div id="desc"></div></div><div class="layout"><aside class="side"><b id="role"></b><p class="muted" id="who"></p><div class="nav" id="nav"></div><button onclick="logout()">Keluar</button></aside><main><div class="panel"><h3>Ringkasan Database</h3><div class="stats" id="stats"></div><p class="muted">Angka menunjukkan jumlah baris data yang sudah tersedia. Modul lain akan diaktifkan bertahap.</p></div><div class="panel hidden" id="dashboardClassMonitoringPanel" style="margin-top:14px"><h3 style="margin-top:0">Monitoring Kelas VII–XII</h3><p class="muted">Pantau keterisian seluruh kelas, bukan hanya kelas yang Anda ajar. Data diperbarui otomatis setiap 1 menit.</p><div class="card" id="classMonitoringPanel" style="margin:12px 0;border:2px solid #dce7e2">
@@ -713,35 +724,78 @@ function gradeCreateTransactionId_() {
   throw new Error('Browser tidak mendukung pembuatan ID transaksi yang aman. Gunakan browser terbaru.');
 }
 
+
 function gradeGetPendingTransaction_(scope, payload) {
   const storageKey = 'pkpps.grade.transaction.v1.' + scope;
   const payloadText = JSON.stringify(payload);
+  const nisList = (payload.nilai || []).map(item => String(item.nis));
+
+  if (!nisList.length || new Set(nisList).size !== nisList.length) {
+    throw new Error('Daftar NIS kosong atau mengandung duplikasi. Periksa daftar santri.');
+  }
+
   let pending = null;
   try {
     pending = JSON.parse(localStorage.getItem(storageKey) || 'null');
   } catch (e) {
     throw new Error('Data transaksi tersimpan di browser tidak dapat dibaca. Jangan hapus penyimpanan browser sebelum diperiksa.');
   }
+
+  // Jika ada transaksi lama, jangan pernah menggantinya otomatis.
   if (pending) {
-    if (pending.payloadText !== payloadText) {
-      throw new Error('Masih ada transaksi nilai sebelumnya yang belum terkonfirmasi untuk kelas/mapel/semester ini. Jangan ubah atau kirim ulang nilai dengan isi berbeda sebelum transaksi sebelumnya diperiksa. ID transaksi: ' + pending.batchOperationId);
+    if (!pending.batchOperationId || !pending.operationIds || !pending.payloadText) {
+      throw new Error('Data transaksi lama tidak lengkap. Perlu pemeriksaan sebelum menyimpan nilai baru.');
     }
+
+    if (pending.payloadText !== payloadText) {
+      throw new Error(
+        'Masih ada transaksi nilai yang belum terkonfirmasi. ' +
+        'Selesaikan atau periksa transaksi sebelumnya terlebih dahulu. ' +
+        'ID transaksi: ' + pending.batchOperationId
+      );
+    }
+
+    const storedNis = Object.keys(pending.operationIds).sort();
+    const currentNis = [...nisList].sort();
+
+    if (JSON.stringify(storedNis) !== JSON.stringify(currentNis)) {
+      throw new Error('Daftar NIS berbeda dengan transaksi tersimpan. Transaksi tidak dikirim.');
+    }
+
+    const operationIds = Object.values(pending.operationIds);
+    if (
+      operationIds.some(id => !id) ||
+      new Set(operationIds).size !== operationIds.length
+    ) {
+      throw new Error('ID operasi transaksi lama tidak valid. Perlu pemeriksaan sebelum melanjutkan.');
+    }
+
     return { storageKey, transaction: pending };
   }
+
+  // Buat transaksi baru hanya jika tidak ada transaksi tertunda.
   const batchOperationId = gradeCreateTransactionId_();
   const operationIds = {};
-  (payload.nilai || []).forEach(item => {
-    operationIds[String(item.nis)] = gradeCreateTransactionId_();
+
+  nisList.forEach(nis => {
+    operationIds[nis] = gradeCreateTransactionId_();
   });
-  const transaction = { batchOperationId, operationIds, payloadText, createdAt: new Date().toISOString() };
+
+  const transaction = {
+    batchOperationId,
+    operationIds,
+    payloadText,
+    createdAt: new Date().toISOString()
+  };
+
   try {
     localStorage.setItem(storageKey, JSON.stringify(transaction));
   } catch (e) {
     throw new Error('Browser tidak dapat menyimpan ID transaksi. Aktifkan penyimpanan situs lalu coba kembali.');
   }
+
   return { storageKey, transaction };
 }
-
 async function saveGradesUi() {
   if (!GRADE_ROSTER) {
     alert('Data santri belum dimuat.');
@@ -1059,7 +1113,7 @@ function printReportUi(){
  const rows=r.students.map((s,i)=>'<tr><td>'+(i+1)+'</td><td>'+escapeHtml(s.nis)+'</td><td>'+escapeHtml(s.nama)+'</td>'+
    (s.subjects||[]).map(x=>'<td>'+val(x.akhir)+'</td>').join('')+
    '<td><b>'+val(s.total)+'</b></td><td><b>'+val(s.average)+'</b></td><td>'+val(s.peringkat)+'</td></tr>').join('');
- w.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Leger '+escapeHtml(r.kelas.nama)+'</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:10px}h2,p{text-align:center;margin:4px}.ar{font-family:"Times New Roman",serif}table{border-collapse:collapse;width:100%;font-size:9px}th,td{border:1px solid #333;padding:4px;text-align:center}td:nth-child(3){text-align:left}th{background:#eee}</style></head><body><h2>KEMENTERIAN AGAMA REPUBLIK INDONESIA<br>PONDOK PESANTREN SALAFIYAH HIDAYATULLAH KARIMUN</h2><p><span class="ar" dir="rtl">كَشْفُ الدَّرَجَاتِ</span> / LEGER NILAI SANTRI<br>Kelas '+escapeHtml(r.kelas.nama)+' · Semester '+(r.semester==='1'?'Ganjil':'Genap')+' · TA '+escapeHtml(r.tahun)+'</p><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri / اسم الطالب</th>'+header+'<th>Total</th><th>Rata-rata<br>المعدل</th><th>Peringkat<br>الترتيب</th></tr></thead><tbody>'+rows+'</tbody></table><p style="text-align:right;margin-top:25px">Wali Kelas / ولي الفصل<br><br><br>'+escapeHtml(r.wali||'')+'</p><script>window.onload=()=>window.print()<\\/script></body></html>');
+ w.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Leger '+escapeHtml(r.kelas.nama)+'</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:10px}h2,p{text-align:center;margin:4px}.ar{font-family:"Noto Naskh Arabic","Amiri",serif;direction:rtl;unicode-bidi:isolate;line-height:1.7}table{border-collapse:collapse;width:100%;font-size:9px}th,td{border:1px solid #333;padding:4px;text-align:center}td:nth-child(3){text-align:left}th{background:#eee}</style></head><body><h2>KEMENTERIAN AGAMA REPUBLIK INDONESIA<br>PONDOK PESANTREN SALAFIYAH HIDAYATULLAH KARIMUN</h2><p><span class="ar" dir="rtl">كَشْفُ الدَّرَجَاتِ</span> / LEGER NILAI SANTRI<br>Kelas '+escapeHtml(r.kelas.nama)+' · Semester '+(r.semester==='1'?'Ganjil':'Genap')+' · TA '+escapeHtml(r.tahun)+'</p><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri / اسم الطالب</th>'+header+'<th>Total</th><th>Rata-rata<br>المعدل</th><th>Peringkat<br>الترتيب</th></tr></thead><tbody>'+rows+'</tbody></table><p style="text-align:right;margin-top:25px">Wali Kelas / ولي الفصل<br><br><br>'+escapeHtml(r.wali||'')+'</p><script>window.onload=()=>window.print()<\\/script></body></html>');
  w.document.close();
 }
 

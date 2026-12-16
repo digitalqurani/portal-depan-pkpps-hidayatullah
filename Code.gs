@@ -2115,7 +2115,21 @@ function addPortalClass(token, data) {
 /* ===== MODUL NILAI & RAPOR ===== */
 const GRADE_HEADERS_ = ['ID Nilai','Tanggal Input','NIS','Nama Santri','Kelas','ID Mapel','Nama Mapel','Kode Guru','Nama Guru','Semester','Tahun Pelajaran','PH','PTS','PAS','Nilai Akhir','Catatan','Nilai Syafahi'];
 const GRADE_DETAIL_HEADERS_ = ['ID Detail','NIS','Nama Santri','Kelas','ID Mapel','Nama Mapel','Semester','Tahun Pelajaran','Urutan','Nilai Tugas','Diperbarui Oleh','Diperbarui Pada'];
-function gradeDetailSheet_(){const ss=SpreadsheetApp.getActive();let sh=ss.getSheetByName('NILAI_HARIAN');if(!sh){sh=ss.insertSheet('NILAI_HARIAN');sh.appendRow(GRADE_DETAIL_HEADERS_);sh.setFrozenRows(1);sh.getRange(1,1,1,GRADE_DETAIL_HEADERS_.length).setFontWeight('bold').setBackground('#173b63').setFontColor('#fff');}return sh;}
+function gradeEnsureTechnicalColumn_(sh, name){
+  const last=Math.max(1,sh.getLastColumn());
+  const headers=sh.getRange(1,1,1,last).getDisplayValues()[0].map(x=>String(x||'').trim());
+  if(!headers.includes(name)){
+    const col=last+1;
+    sh.getRange(1,col).setValue(name).setFontWeight('bold').setBackground('#173b63').setFontColor('#ffffff');
+  }
+  return sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(x=>String(x||'').trim());
+}
+function gradeDetailSheet_(){
+  const ss=SpreadsheetApp.getActive();let sh=ss.getSheetByName('NILAI_HARIAN');
+  if(!sh){sh=ss.insertSheet('NILAI_HARIAN');sh.appendRow(GRADE_DETAIL_HEADERS_);sh.setFrozenRows(1);sh.getRange(1,1,1,GRADE_DETAIL_HEADERS_.length).setFontWeight('bold').setBackground('#173b63').setFontColor('#fff');}
+  gradeEnsureTechnicalColumn_(sh,'ID Operasi');
+  return sh;
+}
 function gradeIsSyafahiValue_(value){
   return ['ya','yes','true','1','aktif'].includes(String(value||'').trim().toLowerCase());
 }
@@ -2204,11 +2218,14 @@ function gradeMergeDuplicateRowsForRead_(rows){
   return {data:merged,conflicts};
 }
 
-function gradeArchiveRows_(sourceName, headers, rows, actor, reason){
+function gradeArchiveRows_(sourceName, headers, rows, actor, reason, operationId){
   if(!Array.isArray(rows)||!rows.length)return;
   const ss=SpreadsheetApp.getActive();
   const archiveName=sourceName==='NILAI_HARIAN'?'NILAI_HARIAN_RIWAYAT':'NILAI_RIWAYAT';
-  const archiveHeaders=['ID Arsip'].concat(headers,['Diarsipkan Pada','Diarsipkan Oleh','Alasan Arsip']);
+  const sourceIndexes=headers.map((h,i)=>({h,i})).filter(x=>!['ID Operasi Terakhir','ID Operasi'].includes(x.h));
+  const archiveSourceHeaders=sourceIndexes.map(x=>x.h);
+  const baseHeaders=['ID Arsip'].concat(archiveSourceHeaders,['Diarsipkan Pada','Diarsipkan Oleh','Alasan Arsip']);
+  const archiveHeaders=baseHeaders.concat(['ID Operasi Arsip']);
   let archive=ss.getSheetByName(archiveName);
   if(!archive){
     archive=ss.insertSheet(archiveName);
@@ -2220,26 +2237,43 @@ function gradeArchiveRows_(sourceName, headers, rows, actor, reason){
     archive.setFrozenRows(1);
     archive.getRange(1,1,1,archiveHeaders.length).setFontWeight('bold').setBackground('#173b63').setFontColor('#ffffff');
   }else{
-    const existingHeaders=archive.getRange(1,1,1,archive.getLastColumn()).getDisplayValues()[0].map(x=>String(x||'').trim());
-    if(existingHeaders.length!==archiveHeaders.length||existingHeaders.some((h,i)=>h!==archiveHeaders[i])){
-      throw new Error('Struktur sheet '+archiveName+' tidak sesuai. Arsip dibatalkan dan data aktif tidak dihapus.');
+    let existingHeaders=archive.getRange(1,1,1,archive.getLastColumn()).getDisplayValues()[0].map(x=>String(x||'').trim());
+    // Migrasi aman: kolom teknis ditambahkan di ujung, tanpa mengubah kolom arsip lama.
+    const sameBase=existingHeaders.length===baseHeaders.length&&existingHeaders.every((h,i)=>h===baseHeaders[i]);
+    const alreadyExtended=existingHeaders.length===archiveHeaders.length&&existingHeaders.every((h,i)=>h===archiveHeaders[i]);
+    if(sameBase){
+      archive.getRange(1,existingHeaders.length+1).setValue('ID Operasi Arsip').setFontWeight('bold').setBackground('#173b63').setFontColor('#ffffff');
+      existingHeaders.push('ID Operasi Arsip');
     }
+    if(!alreadyExtended && (existingHeaders.length!==archiveHeaders.length||existingHeaders.some((h,i)=>h!==archiveHeaders[i])))
+      throw new Error('Struktur sheet '+archiveName+' tidak sesuai. Arsip dibatalkan dan data aktif tidak dihapus.');
   }
-  const now=new Date();
-  const archiveIds=rows.map(()=>Utilities.getUuid());
-  const values=rows.map((r,i)=>{
+  const op=String(operationId||'').trim();
+  const opCol=archiveHeaders.length;
+  const existingOps=new Set();
+  if(op&&archive.getLastRow()>1){
+    archive.getRange(2,opCol,archive.getLastRow()-1,1).getDisplayValues().flat().forEach(v=>{if(v)existingOps.add(String(v));});
+  }
+  const sourceIdIndex=headers.findIndex(h=>['ID Detail','ID Nilai'].includes(h));
+  const pending=[];
+  rows.forEach((r,i)=>{
     if(r.length!==headers.length)throw new Error('Jumlah kolom arsip '+sourceName+' tidak sesuai header.');
-    return [archiveIds[i]].concat(r,[now,String(actor||'Sistem'),String(reason||'Koreksi data')]);
+    const sourceId=sourceIdIndex>=0?String(r[sourceIdIndex]||'').trim():'';
+    const archiveOperationId=op?(op+'|'+sourceName+'|'+(sourceId||String(i+1))):'';
+    if(archiveOperationId&&existingOps.has(archiveOperationId))return;
+    pending.push({row:sourceIndexes.map(x=>r[x.i]),archiveOperationId});
   });
-  const start=archive.getLastRow()+1;
-  archive.getRange(start,1,values.length,archiveHeaders.length).setValues(values);
+  if(!pending.length)return;
+  const now=new Date();
+  const values=pending.map(x=>[Utilities.getUuid()].concat(x.row,[now,String(actor||'Sistem'),String(reason||'Koreksi data'),x.archiveOperationId]));
+  const startRow=archive.getLastRow()+1;
+  archive.getRange(startRow,1,values.length,archiveHeaders.length).setValues(values);
   SpreadsheetApp.flush();
-  const written=archive.getRange(start,1,values.length,1).getDisplayValues().flat().map(String);
-  if(written.length!==archiveIds.length||archiveIds.some(id=>!written.includes(id))){
+  const written=archive.getRange(startRow,1,values.length,archiveHeaders.length).getDisplayValues();
+  if(written.length!==values.length||written.some((r,i)=>String(r[0])!==String(values[i][0])||String(r[opCol-1]||'')!==String(values[i][opCol-1]||'')))
     throw new Error('Verifikasi arsip '+archiveName+' gagal. Data aktif tidak boleh dihapus.');
-  }
 }
-function gradeWriteAndConsolidate_(sh, row, student, roster, idMapel, semester, consolidate, actor){
+function gradeWriteAndConsolidate_(sh, row, student, roster, idMapel, semester, consolidate, actor, operationId){
   const headers=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(x=>String(x||'').trim());
   const idx=n=>headers.indexOf(n);
   const findIndexes_=()=>{
@@ -2263,31 +2297,20 @@ function gradeWriteAndConsolidate_(sh, row, student, roster, idMapel, semester, 
     const allValues=sh.getDataRange().getValues();
     const oldRows=existingIndexes.map(i=>allValues[i].slice());
     const oldRow=oldRows[0];
+    // Arsipkan terlebih dahulu dengan kunci operasi stabil. Jika proses terputus,
+    // pengulangan operasi yang sama tidak membuat arsip duplikat.
+    const rowsToArchive=consolidate===false?[oldRow]:oldRows;
+    gradeArchiveRows_('NILAI',headers,rowsToArchive,actor||'Pengguna Portal','Sebelum koreksi nilai',operationId||'');
     sh.getRange(existingIndexes[0]+1,1,1,row.length).setValues([row]);
     SpreadsheetApp.flush();
     const primaryRowIndex=existingIndexes[0]+1;
     existingIndexes=findIndexes_();
-    if(!existingIndexes.length){
-      sh.getRange(primaryRowIndex,1,1,row.length).setValues([oldRow]);
-      SpreadsheetApp.flush();
-      throw new Error('Baris nilai tidak ditemukan setelah pembaruan. Baris lama dipulihkan.');
-    }
+    if(!existingIndexes.length)throw new Error('Baris nilai tidak ditemukan setelah pembaruan. Arsip lama tetap dipertahankan.');
     const verifyRow=sh.getRange(existingIndexes[0]+1,1,1,row.length).getDisplayValues()[0];
-    for(const name of ['NIS','Kelas','ID Mapel','Semester','Tahun Pelajaran','PH','PTS','PAS','Nilai Syafahi','Catatan']){
+    for(const name of ['NIS','Kelas','ID Mapel','Semester','Tahun Pelajaran','PH','PTS','PAS','Nilai Syafahi','Catatan','ID Operasi Terakhir']){
       const c=idx(name);
-      if(c>=0 && gradeNormalizeValue_(name,row[c])!==gradeNormalizeValue_(name,verifyRow[c])){
-        sh.getRange(existingIndexes[0]+1,1,1,row.length).setValues([oldRow]);
-        SpreadsheetApp.flush();
-        throw new Error('Pembaruan data '+name+' gagal diverifikasi. Baris lama dipulihkan.');
-      }
-    }
-    try{
-      const rowsToArchive=consolidate===false?[oldRow]:oldRows;
-      gradeArchiveRows_('NILAI',headers,rowsToArchive,actor||'Pengguna Portal','Sebelum koreksi nilai');
-    }catch(archiveError){
-      sh.getRange(existingIndexes[0]+1,1,1,row.length).setValues([oldRow]);
-      SpreadsheetApp.flush();
-      throw archiveError;
+      if(c>=0 && gradeNormalizeValue_(name,row[c])!==gradeNormalizeValue_(name,verifyRow[c]))
+        throw new Error('Pembaruan data '+name+' gagal diverifikasi. Arsip lama tetap dipertahankan.');
     }
   }
   existingIndexes=findIndexes_();
@@ -2313,7 +2336,7 @@ function gradeWriteAndConsolidate_(sh, row, student, roster, idMapel, semester, 
   SpreadsheetApp.flush();
   return existingIndexes[0]+1;
 }
-function gradeConsolidateMatches_(sh, student, roster, idMapel, semester, actor){
+function gradeConsolidateMatches_(sh, student, roster, idMapel, semester, actor, operationId){
   const headers=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(x=>String(x||'').trim());
   const idx=n=>headers.indexOf(n);
   const vals=sh.getDataRange().getValues();
@@ -2326,60 +2349,56 @@ function gradeConsolidateMatches_(sh, student, roster, idMapel, semester, actor)
   ).filter(i=>i>=0);
   if(indexes.length>1){
     const duplicates=indexes.slice(1).map(i=>vals[i].slice());
-    gradeArchiveRows_('NILAI',headers,duplicates,actor||'Pengguna Portal','Arsip baris duplikat nilai sebelum konsolidasi');
+    gradeArchiveRows_('NILAI',headers,duplicates,actor||'Pengguna Portal','Arsip baris duplikat nilai sebelum konsolidasi',operationId||'');
     for(let k=indexes.length-1;k>0;k--)sh.deleteRow(indexes[k]+1);
     SpreadsheetApp.flush();
   }
 }
-function gradeReplaceDailyDetails_(detailSh, student, roster, idMapel, semester, daily, u, allowClear){
-  const vals=detailSh.getDataRange().getValues();
-  if(!vals.length)return;
-  const headers=vals[0].map(x=>String(x||'').trim()), dc=n=>headers.indexOf(n);
-  const keyMatches=r=>String(r[dc('NIS')]??'').trim()===String(student.nis).trim() &&
-    gradeClassMatches_(r[dc('Kelas')],roster.kelas,roster.classId) &&
-    String(r[dc('ID Mapel')]??'').trim()===String(idMapel).trim() &&
-    String(r[dc('Semester')]??'').trim()===String(semester).trim() &&
-    String(r[dc('Tahun Pelajaran')]??'').trim()===String(APP.year).trim();
-  const oldIndexes=vals.map((r,i)=>i>0&&keyMatches(r)?i:-1).filter(i=>i>=0);
-  const oldRows=oldIndexes.map(i=>vals[i].slice());
-  if(!daily.length&&oldRows.length&&!allowClear){
-    throw new Error('Kolom tugas kosong. Untuk mencegah riwayat terhapus, centang pilihan "Kosongkan seluruh rincian tugas" jika memang ingin menghapus nilai aktif. Riwayat lama akan tetap diarsipkan.');
+function gradeReplaceDailyDetails_(detailSh, student, roster, idMapel, semester, daily, u, allowClear, operationId){
+  const vals=detailSh.getDataRange().getValues();if(!vals.length)return;
+  const headers=vals[0].map(x=>String(x||'').trim()),dc=n=>headers.indexOf(n);
+  const op=String(operationId||'').trim(),opCol=dc('ID Operasi');
+  const keyMatches=r=>String(r[dc('NIS')]??'').trim()===String(student.nis).trim()&&gradeClassMatches_(r[dc('Kelas')],roster.kelas,roster.classId)&&String(r[dc('ID Mapel')]??'').trim()===String(idMapel).trim()&&String(r[dc('Semester')]??'').trim()===String(semester).trim()&&String(r[dc('Tahun Pelajaran')]??'').trim()===String(APP.year).trim();
+  if(op&&opCol>=0){
+    const already=vals.slice(1).filter(r=>String(r[opCol]||'').trim()===op);
+    if(daily.length>0&&already.length===daily.length&&already.every(r=>{
+      const pos=Number(r[dc('Urutan')])||0;
+      return pos>=1&&pos<=daily.length&&gradeNormalizeValue_('PH',r[dc('Nilai Tugas')])===gradeNormalizeValue_('PH',daily[pos-1]);
+    })){
+      // Detail transaksi sudah tersimpan. Tetap lanjutkan pengarsipan/penghapusan
+      // detail lama yang mungkin belum sempat diselesaikan sebelum server terhenti.
+      const matchingOld=vals.map((r,i)=>i>0&&keyMatches(r)&&String(r[opCol]||'').trim()!==op?i:-1).filter(i=>i>=0);
+      if(matchingOld.length){
+        gradeArchiveRows_('NILAI_HARIAN',headers,matchingOld.map(i=>vals[i].slice()),u&&u.nama||'Pengguna Portal','Sebelum koreksi rincian PH/Tugas',op);
+        for(let k=matchingOld.length-1;k>=0;k--)detailSh.deleteRow(matchingOld[k]+1);
+        SpreadsheetApp.flush();
+      }
+      return;
+    }
+    if(already.length)throw new Error('Rincian transaksi '+op+' sudah ada tetapi tidak cocok dengan payload. Pemulihan dihentikan agar data tidak tertimpa.');
   }
-  const newIds=[];
-  let newStart=-1;
+  const oldIndexes=vals.map((r,i)=>i>0&&keyMatches(r)?i:-1).filter(i=>i>=0),oldRows=oldIndexes.map(i=>vals[i].slice());
+  if(!daily.length&&oldRows.length&&!allowClear)throw new Error('Kolom tugas kosong. Untuk mencegah riwayat terhapus, centang pilihan "Kosongkan seluruh rincian tugas" jika memang ingin menghapus nilai aktif. Riwayat lama akan tetap diarsipkan.');
+  // Arsipkan baris lama dengan kunci operasi yang sama sebelum menulis rincian baru.
+  if(oldRows.length)gradeArchiveRows_('NILAI_HARIAN',headers,oldRows,u&&u.nama||'Pengguna Portal','Sebelum koreksi rincian PH/Tugas',op);
+  let newStart=-1,rows=[];
   if(daily.length){
     newStart=detailSh.getLastRow()+1;
-    const rows=daily.map((n,i)=>{
-      const id=Utilities.getUuid();newIds.push(id);
-      return [id,student.nis,student.nama,roster.kelas,idMapel,
-      roster.subject.nama,semester,APP.year,i+1,n,u.nama,new Date()
-      ];
+    rows=daily.map((n,i)=>{
+      const row=headers.map(h=>({'ID Detail':Utilities.getUuid(),'NIS':student.nis,'Nama Santri':student.nama,'Kelas':roster.kelas,'ID Mapel':idMapel,'Nama Mapel':roster.subject.nama,'Semester':semester,'Tahun Pelajaran':APP.year,'Urutan':i+1,'Nilai Tugas':n,'Diperbarui Oleh':u&&u.nama||'Pengguna Portal','Diperbarui Pada':new Date(),'ID Operasi':op}[h]??''));
+      return row;
     });
-    detailSh.getRange(newStart,1,rows.length,headers.length).setValues(rows);
-    SpreadsheetApp.flush();
-    const after=detailSh.getDataRange().getValues();
-    const verified=after.slice(1).filter(r=>newIds.includes(String(r[dc('ID Detail')]??'').trim()));
-    if(verified.length!==daily.length || verified.some(r=>{
-      const pos=Number(r[dc('Urutan')])||0;
-      return pos<1||pos>daily.length||gradeNormalizeValue_('PH',r[dc('Nilai Tugas')])!==gradeNormalizeValue_('PH',daily[pos-1]);
-    })){
-      for(let i=newStart+rows.length-1;i>=newStart;i--)detailSh.deleteRow(i);
-      SpreadsheetApp.flush();
-      throw new Error('Penulisan rincian PH/Tugas gagal diverifikasi. Rincian lama dipertahankan.');
-    }
+    detailSh.getRange(newStart,1,rows.length,headers.length).setValues(rows);SpreadsheetApp.flush();
+    const after=detailSh.getDataRange().getValues(),verified=after.slice(1).filter(r=>op?String(r[opCol]||'').trim()===op:rows.some(x=>String(x[dc('ID Detail')])===String(r[dc('ID Detail')])));
+    if(verified.length!==daily.length||verified.some(r=>{const pos=Number(r[dc('Urutan')])||0;return pos<1||pos>daily.length||gradeNormalizeValue_('PH',r[dc('Nilai Tugas')])!==gradeNormalizeValue_('PH',daily[pos-1]);}))throw new Error('Penulisan rincian PH/Tugas gagal diverifikasi. Baris lama tetap diarsipkan dan belum dihapus.');
   }
-  try{
-    if(oldRows.length)gradeArchiveRows_('NILAI_HARIAN',headers,oldRows,u&&u.nama||'Pengguna Portal','Sebelum koreksi rincian PH/Tugas');
-  }catch(archiveError){
-    if(newStart>0&&daily.length){
-      for(let i=newStart+daily.length-1;i>=newStart;i--)detailSh.deleteRow(i);
-      SpreadsheetApp.flush();
-    }
-    throw archiveError;
-  }
-  for(let k=oldIndexes.length-1;k>=0;k--)detailSh.deleteRow(oldIndexes[k]+1);
+  // Hapus hanya baris lama setelah arsip dan detail baru terverifikasi.
+  const latest=detailSh.getDataRange().getValues();
+  const remove=[];latest.forEach((r,i)=>{if(i>0&&keyMatches(r)&&(!op||String(r[opCol]||'').trim()!==op))remove.push(i);});
+  for(let k=remove.length-1;k>=0;k--)detailSh.deleteRow(remove[k]+1);
   SpreadsheetApp.flush();
 }
+
 function gradeSession_(token){
   const u=getPortalSession_(token);
   if(!portalHasRole_(u,['ADMIN','TU','GURU','WALI','WALI_KELAS'])) throw new Error('Akses modul nilai tidak tersedia untuk akun ini.');
@@ -2389,12 +2408,9 @@ function gradeSheet_(){
   const ss=SpreadsheetApp.getActive(); let sh=ss.getSheetByName('NILAI');
   if(!sh){sh=ss.insertSheet('NILAI'); sh.appendRow(GRADE_HEADERS_); sh.setFrozenRows(1); sh.getRange(1,1,1,GRADE_HEADERS_.length).setFontWeight('bold').setBackground('#173b63').setFontColor('#ffffff');}
   else {
-    const lastCol=Math.max(1,sh.getLastColumn());
-    const headers=sh.getRange(1,1,1,lastCol).getDisplayValues()[0].map(x=>String(x||'').trim());
-    if(!headers.includes('Nilai Syafahi')){
-      sh.getRange(1,lastCol+1).setValue('Nilai Syafahi').setFontWeight('bold').setBackground('#173b63').setFontColor('#ffffff');
-    }
+    gradeEnsureTechnicalColumn_(sh,'Nilai Syafahi');
   }
+  gradeEnsureTechnicalColumn_(sh,'ID Operasi Terakhir');
   return sh;
 }
 function gradeFindCol_(headers, names){for(const n of names){const i=headers.indexOf(n);if(i>=0)return i;}return -1;}
@@ -2560,6 +2576,280 @@ function getGradeRoster(token, kelas, idMapel, semester, mode){
     return {...s,ph,tugasList:daily.join(', '),tugasRata:daily.length?Math.round(daily.reduce((z,n)=>z+Number(n),0)/daily.length*100)/100:'',pts,pas,nilaiAkhir:nilaiAkhir!==''?nilaiAkhir:'',syafahi,catatan:g['Catatan']??'',konflikTugas:(dailyConflictsByNis[s.nis]||[]).join('; '),konflikNilai:(gradeConflictsByNis[s.nis]||[]).join('; ')};
   })};
 }
+
+function gradeCanonicalJson_(value) {
+  if (Array.isArray(value)) {
+    return '[' + value.map(gradeCanonicalJson_).join(',') + ']';
+  }
+
+  if (value && typeof value === 'object') {
+    return '{' + Object.keys(value).sort().map(key =>
+      JSON.stringify(key) + ':' + gradeCanonicalJson_(value[key])
+    ).join(',') + '}';
+  }
+
+  return JSON.stringify(value);
+}
+
+function gradeTransactionFingerprint_(payload) {
+  const canonical = gradeCanonicalJson_(payload || {});
+  const bytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    canonical,
+    Utilities.Charset.UTF_8
+  );
+
+  return bytes.map(b =>
+    ('0' + (b & 0xff).toString(16)).slice(-2)
+  ).join('');
+}
+
+function gradeTransactionLogSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName('LOG_TRANSAKSI_NILAI');
+
+  const headers = [
+    'Batch Operation ID',
+    'Operation ID',
+    'NIS',
+    'Status',
+    'Waktu',
+    'Tahap',
+    'Payload Fingerprint'
+  ];
+
+  if (!sh) {
+    sh = ss.insertSheet('LOG_TRANSAKSI_NILAI');
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, headers.length)
+      .setFontWeight('bold')
+      .setBackground('#173b63')
+      .setFontColor('#ffffff');
+    return sh;
+  }
+
+  const lastColumn = Math.max(1, sh.getLastColumn());
+
+  let existingHeaders = sh
+    .getRange(1, 1, 1, lastColumn)
+    .getDisplayValues()[0]
+    .map(x => String(x || '').trim());
+
+  if (!existingHeaders.some(Boolean)) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, headers.length)
+      .setFontWeight('bold')
+      .setBackground('#173b63')
+      .setFontColor('#ffffff');
+    return sh;
+  }
+
+  headers.forEach(header => {
+    if (!existingHeaders.includes(header)) {
+      const newColumn = sh.getLastColumn() + 1;
+
+      sh.getRange(1, newColumn)
+        .setValue(header)
+        .setFontWeight('bold')
+        .setBackground('#173b63')
+        .setFontColor('#ffffff');
+
+      existingHeaders.push(header);
+    }
+  });
+
+  sh.setFrozenRows(1);
+  return sh;
+}
+
+function gradeTransactionCommittedSet_(sh) {
+  const headers = sh
+    .getRange(1, 1, 1, sh.getLastColumn())
+    .getDisplayValues()[0]
+    .map(x => String(x || '').trim());
+
+  const iOp = headers.indexOf('Operation ID');
+  const iStatus = headers.indexOf('Status');
+
+  const set = new Set();
+
+  if (sh.getLastRow() < 2 || iOp < 0 || iStatus < 0) {
+    return set;
+  }
+
+  const rows = sh
+    .getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn())
+    .getDisplayValues();
+
+  rows.forEach(row => {
+    const operationId = String(row[iOp] || '').trim();
+    const status = String(row[iStatus] || '').trim().toUpperCase();
+
+    if (operationId && status === 'COMMITTED') {
+      set.add(operationId);
+    }
+  });
+
+  return set;
+}
+
+function gradeTransactionMarkCommitted_(sh, batchId, operationId, nis, fingerprint) {
+  const headers = sh
+    .getRange(1, 1, 1, sh.getLastColumn())
+    .getDisplayValues()[0]
+    .map(x => String(x || '').trim());
+
+  const ix = name => headers.indexOf(name);
+
+  const required = [
+    'Batch Operation ID',
+    'Operation ID',
+    'NIS',
+    'Status',
+    'Waktu',
+    'Tahap',
+    'Payload Fingerprint'
+  ];
+
+  const missing = required.filter(name => ix(name) < 0);
+  if (missing.length) {
+    throw new Error('Kolom log transaksi tidak lengkap: ' + missing.join(', '));
+  }
+
+  const expectedFingerprint = String(fingerprint || '').trim();
+  if (!expectedFingerprint) {
+    throw new Error('Fingerprint transaksi kosong. Status COMMITTED tidak dicatat.');
+  }
+
+  const rows = sh.getLastRow() > 1
+    ? sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getDisplayValues()
+    : [];
+
+  const found = rows.find(row =>
+    String(row[ix('Batch Operation ID')]) === String(batchId) &&
+    String(row[ix('Operation ID')]) === String(operationId) &&
+    String(row[ix('NIS')]) === String(nis) &&
+    String(row[ix('Status')]).toUpperCase() === 'COMMITTED'
+  );
+
+  if (found) {
+    const oldFingerprint = String(found[ix('Payload Fingerprint')] || '').trim();
+
+    if (oldFingerprint && oldFingerprint !== expectedFingerprint) {
+      throw new Error('Fingerprint transaksi berbeda untuk NIS ' + nis + '. Pemeriksaan keamanan menghentikan proses.');
+    }
+
+    if (!oldFingerprint) {
+      throw new Error('Transaksi lama sudah COMMITTED tetapi belum memiliki fingerprint. Perlu pemeriksaan manual; catatan lama tidak diubah.');
+    }
+
+    return;
+  }
+
+  const row = headers.map(h => ({
+    'Batch Operation ID': String(batchId),
+    'Operation ID': String(operationId),
+    'NIS': String(nis),
+    'Status': 'COMMITTED',
+    'Waktu': new Date(),
+    'Tahap': 'COMMITTED',
+    'Payload Fingerprint': expectedFingerprint
+  }[h] ?? ''));
+
+  sh.appendRow(row);
+  SpreadsheetApp.flush();
+
+  const checkRow = sh.getLastRow();
+  const check = sh.getRange(checkRow, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
+
+  if (
+    String(check[ix('Batch Operation ID')]) !== String(batchId) ||
+    String(check[ix('Operation ID')]) !== String(operationId) ||
+    String(check[ix('NIS')]) !== String(nis) ||
+    String(check[ix('Status')]).toUpperCase() !== 'COMMITTED' ||
+    String(check[ix('Payload Fingerprint')]) !== expectedFingerprint
+  ) {
+    throw new Error('Verifikasi catatan transaksi gagal untuk NIS ' + nis + '.');
+  }
+}
+
+function gradeTransactionMarkBatchCommitted_(sh, batchId, fingerprint) {
+  const headers = sh
+    .getRange(1, 1, 1, sh.getLastColumn())
+    .getDisplayValues()[0]
+    .map(x => String(x || '').trim());
+
+  const ix = name => headers.indexOf(name);
+
+  const required = [
+    'Batch Operation ID',
+    'Operation ID',
+    'NIS',
+    'Status',
+    'Waktu',
+    'Tahap',
+    'Payload Fingerprint'
+  ];
+
+  const missing = required.filter(name => ix(name) < 0);
+  if (missing.length) {
+    throw new Error('Kolom log batch tidak lengkap: ' + missing.join(', '));
+  }
+
+  const expectedFingerprint = String(fingerprint || '').trim();
+
+  if (!expectedFingerprint) {
+    throw new Error('Fingerprint batch kosong. Status akhir tidak dicatat.');
+  }
+
+  const rows = sh.getLastRow() > 1
+    ? sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getDisplayValues()
+    : [];
+
+  const found = rows.find(row =>
+    String(row[ix('Batch Operation ID')] || '').trim() === String(batchId) &&
+    String(row[ix('Status')] || '').trim().toUpperCase() === 'BATCH_COMMITTED'
+  );
+
+  if (found) {
+    const oldFingerprint = String(
+      found[ix('Payload Fingerprint')] || ''
+    ).trim();
+
+    if (oldFingerprint && oldFingerprint !== expectedFingerprint) {
+      throw new Error('Fingerprint batch berbeda. Status akhir transaksi ditolak.');
+    }
+
+    return;
+  }
+
+  const row = headers.map(h => ({
+    'Batch Operation ID': String(batchId),
+    'Operation ID': String(batchId),
+    'NIS': '',
+    'Status': 'BATCH_COMMITTED',
+    'Waktu': new Date(),
+    'Tahap': 'COMMITTED',
+    'Payload Fingerprint': expectedFingerprint
+  }[h] ?? ''));
+
+  sh.appendRow(row);
+  SpreadsheetApp.flush();
+
+  const check = sh
+    .getRange(sh.getLastRow(), 1, 1, sh.getLastColumn())
+    .getDisplayValues()[0];
+
+  if (
+    String(check[ix('Batch Operation ID')]) !== String(batchId) ||
+    String(check[ix('Status')]).toUpperCase() !== 'BATCH_COMMITTED' ||
+    String(check[ix('Payload Fingerprint')]) !== expectedFingerprint
+  ) {
+    throw new Error('Verifikasi fingerprint batch gagal.');
+  }
+}
 function saveGradeBatch(token, payload){
   const lock=LockService.getScriptLock();
   lock.waitLock(10000);
@@ -2593,6 +2883,32 @@ if(mode==='syafahi'){
 }
     const input=Array.isArray(payload.nilai)?payload.nilai:[];
     if(!input.length)throw new Error('Tidak ada nilai yang dikirim.');
+    const batchOperationId=String(payload.batchOperationId||'').trim();
+    if(!batchOperationId)throw new Error('ID transaksi utama tidak tersedia. Muat ulang halaman lalu coba simpan kembali.');
+    const operationIds=input.map(item=>String(item&&item.operationId||'').trim());
+    const nisIds=input.map(item=>String(item&&item.nis||'').trim());
+    if(operationIds.some(x=>!x)||new Set(operationIds).size!==operationIds.length)throw new Error('ID operasi nilai tidak lengkap atau duplikat. Transaksi tidak dijalankan.');
+    if(nisIds.some(x=>!x)||new Set(nisIds).size!==nisIds.length)throw new Error('Daftar NIS transaksi kosong atau duplikat. Transaksi tidak dijalankan.');
+    const transactionLog=gradeTransactionLogSheet_();
+
+    const transactionFingerprint = gradeTransactionFingerprint_({
+      batchOperationId: batchOperationId,
+      kelas: kelas,
+      idMapel: idMapel,
+      mode: mode,
+      semester: semester,
+      nilai: input.map(item => ({
+        operationId: String(item.operationId || '').trim(),
+        nis: String(item.nis || '').trim(),
+        tugas: String(item.tugas ?? ''),
+        pts: String(item.pts ?? ''),
+        pas: String(item.pas ?? ''),
+        syafahi: String(item.syafahi ?? ''),
+        catatan: String(item.catatan ?? ''),
+        hapusTugas: item.hapusTugas === true
+      }))
+    });
+    const committedOperations=gradeTransactionCommittedSet_(transactionLog);
     const preflightHeaders=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(x=>String(x||'').trim());
     const preflightIdx=n=>preflightHeaders.indexOf(n);
     const preflightVals=sh.getDataRange().getValues();
@@ -2620,6 +2936,61 @@ if(mode==='syafahi'){
     });
     let saved=0;
     input.forEach(item=>{
+      const operationId=String(item.operationId||'').trim();
+
+      const loggedRows = transactionLog.getLastRow() > 1
+        ? transactionLog.getRange(
+            2, 1,
+            transactionLog.getLastRow() - 1,
+            transactionLog.getLastColumn()
+          ).getDisplayValues()
+        : [];
+
+      const logHeaders = transactionLog
+        .getRange(1, 1, 1, transactionLog.getLastColumn())
+        .getDisplayValues()[0]
+        .map(x => String(x || '').trim());
+
+      const logIx = name => logHeaders.indexOf(name);
+
+      const previousCommit = loggedRows.find(row =>
+        String(row[logIx('Operation ID')] || '').trim() === operationId &&
+        String(row[logIx('Status')] || '').trim().toUpperCase() === 'COMMITTED'
+      );
+
+      if (previousCommit) {
+        const oldFingerprint = String(
+          previousCommit[logIx('Payload Fingerprint')] || ''
+        ).trim();
+
+        if (
+          oldFingerprint &&
+          oldFingerprint !== transactionFingerprint
+        ) {
+          throw new Error(
+            'ID operasi ' + operationId +
+            ' sudah tercatat dengan isi transaksi berbeda. Penyimpanan dihentikan.'
+          );
+        }
+
+        if (!oldFingerprint) {
+          throw new Error(
+            'ID operasi ' + operationId +
+            ' sudah COMMITTED pada log lama tanpa fingerprint. ' +
+            'Perlu pemeriksaan manual sebelum transaksi dilanjutkan.'
+          );
+        }
+
+        if (
+          String(previousCommit[logIx('Batch Operation ID')] || '').trim() !==
+          batchOperationId
+        ) {
+          throw new Error(
+            'ID operasi sudah terikat pada batch transaksi lain. Penyimpanan dihentikan.'
+          );
+        }
+      }
+      if(committedOperations.has(operationId))return;
       const student=roster.students.find(s=>String(s.nis)===String(item.nis));
       if(!student)throw new Error('Satu NIS tidak ditemukan pada roster kelas.');
       const clearTasks=item.hapusTugas===true;
@@ -2646,14 +3017,25 @@ if(mode==='syafahi'){
       ).filter(i=>i>=0);
       const existingRows=existingIndexes.map(i=>Object.fromEntries(headers.map((h,j)=>[h,vals[i][j]])));
       const merged=existingRows.length?gradeMergeDuplicateRows_(existingRows,'kelas '+roster.kelas+', mapel '+roster.subject.nama+', semester '+semester+', tahun ajaran '+APP.year):{};
+      const opCol=idx('ID Operasi Terakhir');
+      const valueAlreadyWritten=opCol>=0&&existingIndexes.some(i=>String(vals[i][opCol]||'').trim()===operationId);
 
       if(mode==='syafahi'){
         const obj=existingRows.length?Object.assign({},merged):{'ID Nilai':Utilities.getUuid(),'Tanggal Input':new Date(),'NIS':student.nis,'Nama Santri':student.nama,'Kelas':roster.kelas,'ID Mapel':idMapel,'Nama Mapel':roster.subject.nama,'Kode Guru':guruCode,'Nama Guru':u.nama,'Semester':semester,'Tahun Pelajaran':APP.year,'PH':'','PTS':'','PAS':'','Nilai Akhir':'','Catatan':''};
         obj['Tanggal Input']=new Date();obj['Kode Guru']=guruCode;obj['Nama Guru']=u.nama;
         if(Object.prototype.hasOwnProperty.call(item,'syafahi')&&item.syafahi!==null&&item.syafahi!==undefined)obj['Nilai Syafahi']=String(item.syafahi).trim()===''?'':(syafahi??'');
         obj['Nilai Akhir']=gradeWeightedFinal_(obj['PH'],obj['PTS'],obj['PAS'],obj['Nilai Syafahi'],gradeSubjectIsSyafahi_(roster.subject));
+        obj['ID Operasi Terakhir']=operationId;
         const row=headers.map(h=>obj[h]!==undefined?obj[h]:'');
-        gradeWriteAndConsolidate_(sh,row,student,roster,idMapel,semester,true,u.nama);
+        if(!valueAlreadyWritten)gradeWriteAndConsolidate_(sh,row,student,roster,idMapel,semester,true,u.nama,operationId);
+        gradeTransactionMarkCommitted_(
+  transactionLog,
+  batchOperationId,
+  operationId,
+  student.nis,
+  transactionFingerprint
+);
+        committedOperations.add(operationId);
         saved++;
         return;
       }
@@ -2670,7 +3052,7 @@ if(mode==='syafahi'){
       const nextPts=hasPts?(pts??''):currentPts;
       const nextPas=hasPas?(pas??''):currentPas;
       const final=gradeWeightedFinal_(nextPh,nextPts,nextPas,currentSyafahi,gradeSubjectIsSyafahi_(roster.subject));
-      const obj={'ID Nilai':existingRows.length?(merged['ID Nilai']||Utilities.getUuid()):Utilities.getUuid(),'Tanggal Input':new Date(),'NIS':student.nis,'Nama Santri':student.nama,'Kelas':roster.kelas,'ID Mapel':idMapel,'Nama Mapel':roster.subject.nama,'Kode Guru':guruCode,'Nama Guru':u.nama,'Semester':semester,'Tahun Pelajaran':APP.year,'PH':nextPh,'PTS':nextPts,'PAS':nextPas,'Nilai Akhir':final,'Catatan':item.catatan!==undefined?String(item.catatan||''):currentCatatan,'Nilai Syafahi':currentSyafahi};
+      const obj={'ID Nilai':existingRows.length?(merged['ID Nilai']||Utilities.getUuid()):Utilities.getUuid(),'Tanggal Input':new Date(),'NIS':student.nis,'Nama Santri':student.nama,'Kelas':roster.kelas,'ID Mapel':idMapel,'Nama Mapel':roster.subject.nama,'Kode Guru':guruCode,'Nama Guru':u.nama,'Semester':semester,'Tahun Pelajaran':APP.year,'PH':nextPh,'PTS':nextPts,'PAS':nextPas,'Nilai Akhir':final,'Catatan':item.catatan!==undefined?String(item.catatan||''):currentCatatan,'Nilai Syafahi':currentSyafahi,'ID Operasi Terakhir':operationId};
       const row=headers.map(h=>obj[h]!==undefined?obj[h]:'');
       if(hasTugas){
         const oldIndexes=vals.map((r,i)=>i>0 &&
@@ -2681,9 +3063,9 @@ if(mode==='syafahi'){
           String(r[idx('Tahun Pelajaran')]??'').trim()===String(APP.year).trim()?i:-1
         ).filter(i=>i>=0);
         const oldRow=oldIndexes.length?vals[oldIndexes[0]].slice():null;
-        gradeWriteAndConsolidate_(sh,row,student,roster,idMapel,semester,false,u.nama);
+        if(!valueAlreadyWritten)gradeWriteAndConsolidate_(sh,row,student,roster,idMapel,semester,false,u.nama,operationId);
         try{
-          gradeReplaceDailyDetails_(detailSh,student,roster,idMapel,semester,daily,u,clearTasks);
+          gradeReplaceDailyDetails_(detailSh,student,roster,idMapel,semester,daily,u,clearTasks,operationId);
         }catch(detailError){
           const latest=sh.getDataRange().getValues();
           const latestIndexes=latest.map((r,i)=>i>0 &&
@@ -2701,13 +3083,28 @@ if(mode==='syafahi'){
           SpreadsheetApp.flush();
           throw detailError;
         }
-        gradeConsolidateMatches_(sh,student,roster,idMapel,semester,u.nama);
+        gradeConsolidateMatches_(sh,student,roster,idMapel,semester,u.nama,operationId);
       }else{
-        gradeWriteAndConsolidate_(sh,row,student,roster,idMapel,semester,true,u.nama);
+        if(!valueAlreadyWritten)gradeWriteAndConsolidate_(sh,row,student,roster,idMapel,semester,true,u.nama,operationId);
       }
+      gradeTransactionMarkCommitted_(
+  transactionLog,
+  batchOperationId,
+  operationId,
+  student.nis,
+  transactionFingerprint
+);
+      committedOperations.add(operationId);
       saved++;
     });
-    return {success:true,saved,message:saved+' nilai berhasil disimpan.'};
+    const allCommitted=input.every(item=>committedOperations.has(String(item.operationId||'').trim()));
+    if(!allCommitted)throw new Error('Sebagian operasi nilai belum tercatat COMMITTED. Kirim ulang transaksi yang sama untuk melanjutkan pemulihan.');
+    gradeTransactionMarkBatchCommitted_(
+  transactionLog,
+  batchOperationId,
+  transactionFingerprint
+);
+    return {success:true,saved,batchStatus:'COMMITTED',batchOperationId,message:'Transaksi terverifikasi. '+saved+' nilai baru diproses; operasi yang sebelumnya COMMITTED tidak diproses ulang.'};
   }finally{
     lock.releaseLock();
   }
