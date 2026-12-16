@@ -2489,7 +2489,7 @@ function getGradeRoster(token, kelas, idMapel, semester, mode){
   const a=setup.assignments.find(x=>(gradeClassKey_(x.kelas)===gradeClassKey_(c.nama)||gradeClassKey_(x.kelas)===gradeClassKey_(c.id))&&String(x.idMapel)===idMapel);
   const subject=setup.subjects.find(x=>x.id===idMapel);
   if(!subject)throw new Error('Mata pelajaran tidak ditemukan pada master MAPEL.');
-  if(portalHasRole_(u,'GURU') && !portalHasRole_(u,'ADMIN') && String(subject.status||'').trim().toLowerCase()!=='aktif'){
+  if(portalHasRole_(u,'GURU') && !portalHasRole_(u,['ADMIN','TU']) && String(subject.status||'').trim().toLowerCase()!=='aktif'){
     throw new Error('Mata pelajaran ini berstatus Nonaktif atau belum memiliki status Aktif. Input/koreksi nilai tidak diizinkan.');
   }
   const role=String(u.peran||'').toUpperCase();
