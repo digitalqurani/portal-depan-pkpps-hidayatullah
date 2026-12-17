@@ -444,19 +444,28 @@ th,td{padding:10px 11px;border-bottom-color:#edf0e9}
 <h3>Nilai & Rapor Santri</h3><p class="muted">Guru menginput nilai sesuai penugasan mapel; Admin dapat memilih semua mapel; Walas dapat mengoreksi nilai untuk kelasnya. Input dan koreksi Ujian Syafahi hanya untuk Admin dan Wali Kelas; Guru hanya menginput mapel reguler sesuai penugasan.</p>
 <div class="toolbar"><label>Kelas <select id="gradeClass" onchange="gradeClassChanged()"></select></label><label>Mata pelajaran <select id="gradeSubject" onchange="loadGradeRoster()"></select></label><label>Semester <select id="gradeSemester" onchange="loadGradeRoster();loadReport()"><option value="1">Ganjil</option><option value="2">Genap</option></select></label><button onclick="loadGradeRoster()">Muat Daftar Nilai</button></div>
 <div class="stats" id="gradeStats"></div>
-<div class="card hidden" id="gradeEditor" style="margin:12px 0">
- <h4 id="gradeEditorTitle">Edit Nilai Santri</h4>
- <div class="formgrid">
-  <label>PH / Tugas (pisahkan koma)<input id="gradeEditTugas" placeholder="80, 85, 90"></label>
-  <label>PTS (Reguler 30% · Syafahi 25%)<input id="gradeEditPts" type="number" min="0" max="100" step="0.01"></label>
-  <label>PAS (Reguler 40% · Syafahi 35%)<input id="gradeEditPas" type="number" min="0" max="100" step="0.01"></label>
-  <label>Nilai Syafahi (25%)<input id="gradeEditSyafahi" type="number" min="0" max="100" step="0.01"></label>
-  <label style="grid-column:1/-1">Catatan<input id="gradeEditCatatan" placeholder="Catatan"></label>
-  <label style="grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:8px"><input id="gradeClearTasks" type="checkbox" style="min-width:auto"> Kosongkan seluruh rincian tugas aktif (data lama tetap diarsipkan)</label>
- </div>
- <p><button onclick="saveGradesUi()">Simpan Nilai</button> <button class="btnlight" onclick="cancelGradeEdit()">Batal</button> <span id="gradeMsg" class="muted"></span></p>
+
+<div class="card" style="margin:12px 0">
+  <h4>Input Nilai Seluruh Santri</h4>
+  <p class="muted" id="gradeBulkModeHint">Isi atau koreksi nilai langsung pada tabel. Hanya perubahan yang dikirim.</p>
+  <div class="toolbar">
+    <button id="gradeBulkSaveBtn" onclick="saveGradesUi()">Simpan Semua Nilai</button>
+    <button class="btnlight" onclick="loadGradeRoster()">Muat Ulang</button>
+    <span id="gradeMsg" class="muted"></span>
+  </div>
 </div>
-<div class="tablewrap"><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>Tugas/Harian (beberapa nilai)</th><th>PTS (Reguler 30% / Syafahi 25%)</th><th>PAS (Reguler 40% / Syafahi 35%)</th><th>Nilai Syafahi (25%)</th><th>Nilai Akhir</th><th>Catatan</th><th>Aksi</th></tr></thead><tbody id="gradeRows"><tr><td colspan="10">Pilih kelas dan mapel.</td></tr></tbody></table></div>
+<div class="tablewrap">
+  <table>
+    <thead>
+      <tr>
+        <th>No</th><th>NIS</th><th>Nama Santri</th>
+        <th>PH / Tugas</th><th>PTS</th><th>PAS</th>
+        <th>Syafahi</th><th>Nilai Akhir</th><th>Catatan</th>
+      </tr>
+    </thead>
+    <tbody id="gradeRows"><tr><td colspan="9">Pilih kelas dan mapel.</td></tr></tbody>
+  </table>
+</div>
 <div id="gradeReportSection"><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>Leger & Rapor Kelas</h3><p class="muted">Wali Kelas hanya dapat mencetak rapor kelas yang diampunya. Admin dan TU dapat memilih semua kelas.</p><div class="toolbar"><button class="btnlight" onclick="loadReport()">Tampilkan Leger</button><button class="btnlight" onclick="openGradeSubjectSettings()">Pengaturan Mata Pelajaran</button><label>Santri <select id="reportStudent"></select></label><button class="btnlight" onclick="printReportUi()">Cetak Leger Kelas</button><button onclick="printStudentReportUi()">Cetak Rapor Santri</button></div><div id="gradeSubjectSettings" class="card hidden" style="margin:10px 0"><h4>Pengaturan Mata Pelajaran Leger & Rapor</h4><p class="muted">Centang mapel yang ingin ditampilkan. Pengaturan berlaku bersama untuk kelas, semester, dan tahun ajaran yang dipilih. Total, rata-rata, dan peringkat tetap dihitung dari seluruh mapel. Nilai tersimpan tidak dihapus.</p><div id="gradeSubjectChecks" class="formgrid"></div><div class="toolbar"><button onclick="saveGradeSubjectSettings()">Simpan Pengaturan Mapel</button><button class="btnlight" onclick="document.getElementById('gradeSubjectSettings').classList.add('hidden')">Tutup</button><span id="gradeSubjectSettingsMsg" class="muted"></span></div></div><div id="reportSummary" class="muted"></div><div class="tablewrap"><table><thead id="reportHead"></thead><tbody id="reportRows"><tr><td>Belum dimuat.</td></tr></tbody></table></div></div>
 </div>
 
@@ -880,13 +889,77 @@ function gradeClassChanged(){
  loadReport();
 }
 async function loadGradeRoster(){
- const kelas=document.getElementById('gradeClass').value,selected=document.getElementById('gradeSubject').value,mode=selected.startsWith('SYA::')?'syafahi':'regular',id=mode==='syafahi'?selected.slice(5):selected,sem=document.getElementById('gradeSemester').value,body=document.getElementById('gradeRows');
- if(!kelas||!id){body.innerHTML='<tr><td colspan="9">Tidak ada penugasan mapel untuk kelas ini.</td></tr>';return;}
- body.innerHTML='<tr><td colspan="9">Memuat...</td></tr>';
- cancelGradeEdit();
- try{GRADE_ROSTER=await call('getGradeRoster',TOKEN,kelas,id,sem,mode);const a=GRADE_ROSTER.students||[];document.getElementById('gradeStats').innerHTML=[['Santri',a.length],['Nilai terisi',a.filter(x=>x.tugasList!==''||x.pts!==''||x.pas!==''||x.syafahi!=='').length],['Mapel',GRADE_ROSTER.subject.nama]].map(x=>`<div class="stat"><small>${escapeHtml(x[0])}</small><b style="font-size:18px">${escapeHtml(x[1])}</b></div>`).join('');
- body.innerHTML=a.length?a.map((x,i)=>`<tr data-nis="${escapeHtml(x.nis)}"><td>${i+1}</td><td>${escapeHtml(x.nis)}</td><td>${escapeHtml(x.nama)}</td><td>${escapeHtml(x.tugasList||x.ph||'-')}<small style="display:block">Rata-rata: ${escapeHtml(x.tugasRata||x.ph||'-')}</small></td><td>${escapeHtml(x.pts||'-')}</td><td>${escapeHtml(x.pas||'-')}</td><td>${escapeHtml(x.syafahi||'-')}</td><td>${escapeHtml(x.nilaiAkhir||'-')}</td><td>${escapeHtml(x.catatan||'-')}</td><td><button class="btnsmall" ${String(DATA.user.peran||'').toUpperCase()==='TU'?'disabled':''} onclick="editGradeStudent('${String(x.nis).replace(/'/g,"\\'")}')">Edit</button></td></tr>`).join(''):'<tr><td colspan="10">Belum ada data santri di kelas ini.</td></tr>';
- }catch(e){body.innerHTML=`<tr><td colspan="10" class="error">${escapeHtml(e.message||e)}</td></tr>`;}
+  const kelas = document.getElementById('gradeClass').value;
+  const selected = document.getElementById('gradeSubject').value;
+  const mode = selected.startsWith('SYA::') ? 'syafahi' : 'regular';
+  const id = mode === 'syafahi' ? selected.slice(5) : selected;
+  const sem = document.getElementById('gradeSemester').value;
+  const body = document.getElementById('gradeRows');
+  const msg = document.getElementById('gradeMsg');
+
+  if (!kelas || !id) {
+    body.innerHTML = '<tr><td colspan="9">Tidak ada mapel untuk kelas ini.</td></tr>';
+    return;
+  }
+
+  body.innerHTML = '<tr><td colspan="9">Memuat daftar santri...</td></tr>';
+  if (msg) msg.textContent = '';
+
+  try {
+    GRADE_ROSTER = await call('getGradeRoster', TOKEN, kelas, id, sem, mode);
+    const students = GRADE_ROSTER.students || [];
+
+    document.getElementById('gradeStats').innerHTML = [
+      ['Jumlah Santri', students.length],
+      ['Nilai Terisi', students.filter(x =>
+        x.tugasList !== '' || x.pts !== '' || x.pas !== '' || x.syafahi !== ''
+      ).length],
+      ['Mata Pelajaran', GRADE_ROSTER.subject.nama]
+    ].map(x =>
+      '<div class="stat"><small>' + escapeHtml(x[0]) +
+      '</small><b style="font-size:18px">' + escapeHtml(x[1]) +
+      '</b></div>'
+    ).join('');
+
+    document.getElementById('gradeBulkModeHint').textContent =
+      mode === 'syafahi'
+        ? 'Mode Syafahi: isi atau koreksi nilai Syafahi setiap santri.'
+        : 'Mode Reguler: isi atau koreksi PH/Tugas, PTS, PAS, dan catatan.';
+
+    body.innerHTML = students.length ? students.map((x, i) => {
+      const tugas = String(x.tugasList || x.ph || '');
+      const pts = String(x.pts ?? '');
+      const pas = String(x.pas ?? '');
+      const syafahi = String(x.syafahi ?? '');
+      const catatan = String(x.catatan || '');
+
+      function field(name, value, type, disabled) {
+        return '<input class="grade-bulk-field" data-field="' + name +
+          '" data-original="' + escapeHtml(value) +
+          '" type="' + type + '" value="' + escapeHtml(value) +
+          '" style="min-width:85px;width:100%" ' +
+          (type === 'number' ? 'min="0" max="100" step="0.01" ' : '') +
+          (disabled ? 'disabled' : '') + '>';
+      }
+
+      return '<tr data-nis="' + escapeHtml(x.nis) + '">' +
+        '<td>' + (i + 1) + '</td>' +
+        '<td>' + escapeHtml(x.nis) + '</td>' +
+        '<td>' + escapeHtml(x.nama) + '</td>' +
+        '<td>' + field('tugas', tugas, 'text', mode === 'syafahi') + '</td>' +
+        '<td>' + field('pts', pts, 'number', mode === 'syafahi') + '</td>' +
+        '<td>' + field('pas', pas, 'number', mode === 'syafahi') + '</td>' +
+        '<td>' + field('syafahi', syafahi, 'number', mode !== 'syafahi') + '</td>' +
+        '<td>' + escapeHtml(x.nilaiAkhir ?? '-') + '</td>' +
+        '<td>' + field('catatan', catatan, 'text', mode === 'syafahi') + '</td>' +
+      '</tr>';
+    }).join('') :
+      '<tr><td colspan="9">Belum ada santri di kelas ini.</td></tr>';
+
+  } catch (e) {
+    body.innerHTML = '<tr><td colspan="9" class="error">' +
+      escapeHtml(e.message || e) + '</td></tr>';
+  }
 }
 
 function cancelGradeEdit(){
@@ -935,45 +1008,83 @@ function gradeCreateTransactionId_() {
 }
 
 function gradeGetPendingTransaction_(transactionPayload) {
-  const storageKey='portal.grade.pending.v1:'+encodeURIComponent(JSON.stringify(transactionPayload));
+  const storageKey = 'portal.grade.pending.v2:' +
+    encodeURIComponent(JSON.stringify(transactionPayload));
   let pending;
+
   try {
-    const raw=localStorage.getItem(storageKey);
-    pending=raw?JSON.parse(raw):null;
-    if(!pending||!pending.batchOperationId||!pending.operationId){
-      pending={batchOperationId:gradeCreateTransactionId_(),operationId:gradeCreateTransactionId_()};
-      localStorage.setItem(storageKey,JSON.stringify(pending));
+    const raw = localStorage.getItem(storageKey);
+    pending = raw ? JSON.parse(raw) : null;
+
+    const nisList = transactionPayload.nilai.map(x => String(x.nis));
+    const valid = pending &&
+      pending.batchOperationId &&
+      pending.operationIds &&
+      nisList.every(nis => pending.operationIds[nis]);
+
+    if (!valid) {
+      pending = {
+        batchOperationId: gradeCreateTransactionId_(),
+        operationIds: {}
+      };
+
+      nisList.forEach(nis => {
+        pending.operationIds[nis] = gradeCreateTransactionId_();
+      });
+
+      localStorage.setItem(storageKey, JSON.stringify(pending));
     }
-  } catch(e) {
-    throw new Error('ID transaksi belum dapat disimpan di browser. Aktifkan penyimpanan situs/localStorage lalu coba kembali. '+(e&&e.message?e.message:''));
+  } catch (e) {
+    throw new Error(
+      'ID transaksi belum dapat disimpan di browser. Aktifkan penyimpanan situs/localStorage lalu coba kembali. ' +
+      (e && e.message ? e.message : '')
+    );
   }
-  return {storageKey,pending};
+
+  return { storageKey, pending };
 }
 
 async function saveGradesUi() {
-  if (!GRADE_ROSTER || !GRADE_EDIT_NIS) {
-    alert('Pilih satu santri dengan tombol Edit terlebih dahulu.');
+  if (!GRADE_ROSTER || !Array.isArray(GRADE_ROSTER.students)) {
+    alert('Muat daftar santri terlebih dahulu.');
     return;
   }
 
-  const btn = document.querySelector(
-    '#gradePanel button[onclick="saveGradesUi()"]'
-  );
+  const btn = document.getElementById('gradeBulkSaveBtn');
   const msg = document.getElementById('gradeMsg');
-
-  const rows = [{
-    nis: GRADE_EDIT_NIS,
-    tugas: document.getElementById('gradeEditTugas').value,
-    pts: document.getElementById('gradeEditPts').value,
-    pas: document.getElementById('gradeEditPas').value,
-    syafahi: document.getElementById('gradeEditSyafahi').value,
-    catatan: document.getElementById('gradeEditCatatan').value,
-    hapusTugas: document.getElementById('gradeClearTasks').checked
-  }];
-
   const selected = document.getElementById('gradeSubject').value;
   const mode = selected.startsWith('SYA::') ? 'syafahi' : 'regular';
   const idMapel = mode === 'syafahi' ? selected.slice(5) : selected;
+
+  const rows = [];
+  const tableRows = document.querySelectorAll('#gradeRows tr[data-nis]');
+
+  tableRows.forEach(tr => {
+    const nis = String(tr.dataset.nis || '').trim();
+    if (!nis) return;
+
+    const item = { nis };
+    let changed = false;
+
+    tr.querySelectorAll('.grade-bulk-field:not(:disabled)').forEach(input => {
+      const field = input.dataset.field;
+      const original = String(input.dataset.original ?? '');
+      const current = String(input.value ?? '');
+
+      if (current !== original) {
+        item[field] = current;
+        changed = true;
+      }
+    });
+
+    if (changed) rows.push(item);
+  });
+
+  if (!rows.length) {
+    alert('Belum ada perubahan nilai yang perlu disimpan.');
+    return;
+  }
+
   const transactionPayload = {
     kelas: document.getElementById('gradeClass').value,
     idMapel,
@@ -981,18 +1092,21 @@ async function saveGradesUi() {
     semester: document.getElementById('gradeSemester').value,
     nilai: rows
   };
-  let pendingTransaction=null;
+
+  let pendingTransaction = null;
 
   try {
-    pendingTransaction=gradeGetPendingTransaction_(transactionPayload);
-    rows[0].operationId=pendingTransaction.pending.operationId;
+    pendingTransaction = gradeGetPendingTransaction_(transactionPayload);
+
+    rows.forEach(item => {
+      item.operationId = pendingTransaction.pending.operationIds[String(item.nis)];
+    });
 
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Menyimpan...';
+      btn.textContent = 'Menyimpan ' + rows.length + ' santri...';
     }
-
-    if (msg) msg.textContent = 'Sedang menyimpan nilai...';
+    if (msg) msg.textContent = 'Mengirim perubahan nilai...';
 
     const r = await call('saveGradeBatch', TOKEN, {
       ...transactionPayload,
@@ -1000,17 +1114,28 @@ async function saveGradesUi() {
       nilai: rows
     });
 
-    if (!r || r.success !== true || String(r.batchStatus||'').toUpperCase() !== 'COMMITTED') {
-      throw new Error((r&&r.message)||('Transaksi belum terkonfirmasi COMMITTED. Status: '+(r&&r.batchStatus||'UNKNOWN')+'. Jangan ubah nilai atau membuat transaksi baru sebelum status diperiksa.'));
+    if (
+      !r ||
+      r.success !== true ||
+      String(r.batchStatus || '').toUpperCase() !== 'COMMITTED'
+    ) {
+      throw new Error(
+        (r && r.message) ||
+        ('Transaksi belum terkonfirmasi COMMITTED. Status: ' +
+        (r && r.batchStatus || 'UNKNOWN') +
+        '. Jangan mengubah nilai atau membuat transaksi baru sebelum status diperiksa.')
+      );
     }
 
-    try { localStorage.removeItem(pendingTransaction.storageKey); } catch(storageError) {
-      console.warn('ID transaksi berhasil, tetapi catatan lokal tidak dapat dibersihkan.',storageError);
+    try {
+      localStorage.removeItem(pendingTransaction.storageKey);
+    } catch (storageError) {
+      console.warn('Catatan transaksi lokal tidak dapat dibersihkan.', storageError);
     }
 
     const pesan = r.message || 'Nilai berhasil disimpan.';
     if (msg) msg.textContent = pesan;
-    alert('✓ BERHASIL MENYIMPAN NILAI\n\n' + pesan);
+    alert('BERHASIL MENYIMPAN ' + rows.length + ' SANTRI\n\n' + pesan);
 
     try {
       await loadGradeRoster();
@@ -1025,12 +1150,15 @@ async function saveGradesUi() {
   } catch (e) {
     const pesan = e.message || String(e);
     if (msg) msg.textContent = 'Transaksi belum terkonfirmasi: ' + pesan;
-    alert('⚠ TRANSAKSI BELUM TERKONFIRMASI\n\n'+pesan+'\n\nJika mencoba lagi dengan isi yang sama, sistem akan menggunakan ID transaksi yang sama.');
+    alert(
+      'TRANSAKSI BELUM TERKONFIRMASI\n\n' + pesan +
+      '\n\nJika mencoba lagi dengan isi yang sama, sistem akan menggunakan ID transaksi yang sama.'
+    );
 
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = 'Simpan Nilai';
+      btn.textContent = 'Simpan Semua Nilai';
     }
   }
 }
