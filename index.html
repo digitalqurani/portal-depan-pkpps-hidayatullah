@@ -582,9 +582,17 @@ function showModule(m){
 
   if(role==='GURU'&&moduleName.toLowerCase()==='rapor wali kelas'&&!DATA.user.isWaliKelas){alert('Menu rapor hanya tersedia untuk guru yang ditetapkan sebagai Wali Kelas.');return;}
   if(['nilai & rapor','input nilai','rapor wali kelas','nilai'].includes(moduleName.toLowerCase()) && ['ADMIN','GURU','WALI_KELAS','WALI','TU'].includes(role)){
-   const canPrint=!userHasRole('GURU')||!!DATA.user.isWaliKelas||userHasRole('WALI_KELAS','ADMIN','TU');
-   const reportSection=document.getElementById('gradeReportSection');if(reportSection)reportSection.classList.toggle('hidden',!canPrint);
-   gradePanel.querySelector('h3').textContent=canPrint?'Nilai & Rapor Santri':'Input Nilai Santri';gradePanel.classList.remove('hidden');loadGradeModule();return;
+  const canAdminTU=userHasRole('ADMIN','TU');
+  const isWalas=userHasRole('WALI_KELAS','WALI')||!!DATA.user.isWaliKelas;
+  const isGuruBiasa=userHasRole('GURU')&&!canAdminTU&&!isWalas;
+  const reportSection=document.getElementById('gradeReportSection');
+  if(reportSection){
+  reportSection.classList.toggle('hidden',isGuruBiasa);
+}
+
+gradePanel.querySelector('h3').textContent=
+  isGuruBiasa?'Input Nilai & Leger Mapel':'Nilai & Rapor Santri';
+   gradePanel.classList.remove('hidden');loadGradeModule();return;
   }
 
   if(moduleName.toLowerCase()==='jadwal kbm' && ['ADMIN','GURU','TU'].includes(role)){schedulePanel.classList.remove('hidden');loadPortalSchedules();return;}
@@ -829,10 +837,23 @@ function gradeClassChanged(){
    .replace(/[\u0300-\u036f]/g,'')
    .replace(/[^a-z0-9]/g,'');
 
- // Admin, Wali, dan guru yang ditetapkan sebagai Wali Kelas dapat memilih
- // semua mapel aktif pada kelas waliannya. Guru biasa tetap mengikuti penugasan.
+ // Periksa wali kelas berdasarkan kode guru dan kelas yang sedang dipilih.
+ // Guru biasa tetap dibatasi penugasan mapel.
+ const selectedClass=(GRADE_SETUP.classes||[]).find(c=>
+   String(c.nama||'').trim()===kelas ||
+   String(c.id||'').trim()===kelas
+ );
+ const teacherCode=String(
+   (GRADE_SETUP.user||{}).kodeGuru ||
+   (GRADE_SETUP.user||{}).kode || ''
+ ).trim().toUpperCase();
+ const isHomeroomTeacher=!!(
+   selectedClass &&
+   teacherCode &&
+   String(selectedClass.kodeWali||'').trim().toUpperCase()===teacherCode &&
+   userHasRole('GURU','WALI_KELAS')
+ );
  let subjects=[];
- const isHomeroomTeacher=userHasRole('WALI_KELAS')&&!!DATA.user.isWaliKelas || (userHasRole('GURU')&&!!DATA.user.isWaliKelas);
  if(role==='GURU'&&!isHomeroomTeacher){
    const assigned=(GRADE_SETUP.assignments||[]).filter(a=>
      a.kelas===kelas ||
@@ -866,7 +887,7 @@ function gradeClassChanged(){
    ["Tahfidzul Qur'an",["tahfidzul qur'an",'tahfidzul quran','tahfidz']],
    ['Praktek Ibadah (Fikih)', ['praktek ibadah (fikih)', 'praktek ibadah', 'praktik ibadah']],
  ];
- const canManageSyafahi=userHasRole('ADMIN','TU')||(userHasRole('WALI_KELAS')&&!!DATA.user.isWaliKelas)||(userHasRole('GURU')&&!!DATA.user.isWaliKelas);
+ const canManageSyafahi=userHasRole('ADMIN','TU')||isHomeroomTeacher;
  const specialRaw=canManageSyafahi
    ?aliases.map(([label,keys])=>{
       const found=all.find(m=>isActive(m)&&keys.some(k=>norm(m.nama)===norm(k)));
@@ -1375,6 +1396,7 @@ tr { break-inside:avoid !important; page-break-inside:avoid !important; }
  <table class="summary"><tr><td class="label"><span dir="rtl">مَجْمُوعُ الدَّرَجَاتِ</span> / Jumlah Nilai</td><td class="c"><b>${esc(s.total||'—')}</b></td><td class="label"><span dir="rtl">الْمُعَدَّلُ الْعَامُّ</span> / Rata-rata</td><td class="c"><b>${esc(s.average||'—')}</b></td></tr><tr><td class="label"><span dir="rtl">الْمَوَادُّ الْمُكْتَمِلَةُ</span> / Mapel bernilai</td><td class="c">${totalSubjects} / ${(s.allSubjectCount||((s.subjects||[]).length))}</td><td class="label"><span dir="rtl">التَّرْتِيبُ الْعَامُّ</span> / Peringkat</td><td class="c">${esc(s.peringkat||'—')}</td></tr><tr><td class="label"><span dir="rtl">حَالَةُ الدِّرَاسَةِ</span> / Status</td><td class="c" colspan="3">${status}</td></tr></table>
  <div class="section-title"><span dir="rtl">الْمُوَاظَبَةُ وَالسُّلُوكُ</span> | KEHADIRAN DAN KEPRIBADIAN</div><table class="behavior"><tr><th><span dir="rtl">مَرِيضٌ</span><br>Sakit</th><th><span dir="rtl">إِذْنٌ</span><br>Izin</th><th><span dir="rtl">غِيَابٌ</span><br>Tanpa Keterangan</th><th><span dir="rtl">السُّلُوكُ</span><br>Sikap</th><th><span dir="rtl">الْمُوَاظَبَةُ</span><br>Kedisiplinan</th><th><span dir="rtl">النَّظَافَةُ</span><br>Kebersihan</th></tr><tr><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr></table>
  <div class="section-title"><span dir="rtl">مُلَاحَظَاتُ مُرَبِّي الْفَصْلِ</span> | CATATAN WALI KELAS</div><div class="note">&nbsp;</div>
+ <div class="print-date" style="text-align:right;margin:8mm 0 2mm;font-size:10pt">Sememal, ${new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Jakarta"}).format(new Date())}</div>
  <div class="sign"><div><div class="role"><span dir="rtl">وَلِيُّ الْأَمْرِ</span><br>Orang Tua / Wali</div><div class="space"></div><div class="name">(................................)</div></div><div><div class="role"><span dir="rtl">وَلِيُّ الْفَصْلِ</span><br>Wali Kelas</div><div class="space"></div><div class="name">${esc(GRADE_REPORT.wali||'(................................)')}</div></div><div><div class="role"><span dir="rtl">رَئِيسُ الْبَرْنَامَجِ</span><br>Kepala Program</div><div class="space"></div><div class="name">${String(GRADE_REPORT.kelas.jenjang||'').toLowerCase().includes('wustho')?'Ust. Ahmad Fauzan, S.Pd.':'Ust. Zainul Arifin, S.H.I.'}</div></div></div>
  </main><div class="print-actions" style="text-align:center;margin:5mm 0;font:10pt Arial,sans-serif"><button type="button" onclick="window.print()" style="padding:7px 16px;border:0;border-radius:4px;background:#17634c;color:#fff;cursor:pointer">Cetak / Simpan PDF</button></div><script>
  const readyToPrint=async()=>{try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;const imgs=[...document.images];await Promise.all(imgs.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;})));}catch(e){} };
@@ -1395,17 +1417,17 @@ tr { break-inside:avoid !important; page-break-inside:avoid !important; }
 
 function printReportUi(){
  if(!GRADE_REPORT){alert('Tampilkan leger terlebih dahulu.');return;}
- const w=window.open('','_blank');if(!w){alert('Izinkan pop-up untuk mencetak leger.');return;}
+ const w=window.open('','_blank');
+ if(!w){alert('Izinkan pop-up untuk membuka leger.');return;}
  const r=GRADE_REPORT,subs=r.subjects||[];
  const val=v=>(v===null||v===undefined||String(v).trim()==='')?'–':escapeHtml(v);
  const header=subs.map(s=>'<th>'+escapeHtml(s.nama)+'<br><span class="ar" dir="rtl">'+escapeHtml(s.arab||'')+'</span></th>').join('');
  const rows=r.students.map((s,i)=>'<tr><td>'+(i+1)+'</td><td>'+escapeHtml(s.nis)+'</td><td>'+escapeHtml(s.nama)+'</td>'+
    (s.subjects||[]).map(x=>'<td>'+val(x.akhir)+'</td>').join('')+
    '<td><b>'+val(s.total)+'</b></td><td><b>'+val(s.average)+'</b></td><td>'+val(s.peringkat)+'</td></tr>').join('');
- w.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Leger '+escapeHtml(r.kelas.nama)+'</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:10px}h2,p{text-align:center;margin:4px}.ar{font-family:"Times New Roman",serif}table{border-collapse:collapse;width:100%;font-size:9px}th,td{border:1px solid #333;padding:4px;text-align:center}td:nth-child(3){text-align:left}th{background:#eee}</style></head><body><h2>KEMENTERIAN AGAMA REPUBLIK INDONESIA<br>PONDOK PESANTREN SALAFIYAH HIDAYATULLAH KARIMUN</h2><p><span class="ar" dir="rtl">كَشْفُ الدَّرَجَاتِ</span> / LEGER NILAI SANTRI<br>Kelas '+escapeHtml(r.kelas.nama)+' · Semester '+(r.semester==='1'?'Ganjil':'Genap')+' · TA '+escapeHtml(r.tahun)+'</p><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri / اسم الطالب</th>'+header+'<th>Total</th><th>Rata-rata<br>المعدل</th><th>Peringkat<br>الترتيب</th></tr></thead><tbody>'+rows+'</tbody></table><p style="text-align:right;margin-top:25px">Wali Kelas / ولي الفصل<br><br><br>'+escapeHtml(r.wali||'')+'</p><script>window.onload=()=>window.print()<\\/script></body></html>');
+ w.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Leger '+escapeHtml(r.kelas.nama)+'</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:10px;margin:18px}h2,p{text-align:center;margin:4px}.ar{font-family:"Times New Roman",serif}table{border-collapse:collapse;width:100%;font-size:9px}th,td{border:1px solid #333;padding:4px;text-align:center}td:nth-child(3){text-align:left}th{background:#eee}.print-actions{text-align:center;margin:18px auto}.print-actions button{padding:9px 18px;margin:4px;border:0;border-radius:5px;background:#17634c;color:white;font-weight:bold;cursor:pointer}.print-actions .pdf{background:#2457a6}@media print{.print-actions{display:none!important}body{margin:0}}</style></head><body><div class="print-actions"><button type="button" onclick="window.print()">Cetak Leger</button><button type="button" class="pdf" onclick="window.print()">Download PDF</button></div><h2>KEMENTERIAN AGAMA REPUBLIK INDONESIA<br>PONDOK PESANTREN SALAFIYAH HIDAYATULLAH KARIMUN</h2><p><span class="ar" dir="rtl">كَشْفُ الدَّرَجَاتِ</span> / LEGER NILAI SANTRI<br>Kelas '+escapeHtml(r.kelas.nama)+' · Semester '+(r.semester==='1'?'Ganjil':'Genap')+' · TA '+escapeHtml(r.tahun)+'</p><table><thead><tr><th>No</th><th>NIS</th><th>Nama Santri / اسم الطالب</th>'+header+'<th>Total</th><th>Rata-rata<br>المعدل</th><th>Peringkat<br>الترتيب</th></tr></thead><tbody>'+rows+'</tbody></table><p style="text-align:right;margin-top:25px">Wali Kelas / ولي الفصل<br><br><br>'+escapeHtml(r.wali||'')+'</p></body></html>');
  w.document.close();
 }
-
 async function loadUsers(){const body=document.getElementById('userRows');body.innerHTML='<tr><td colspan="6">Memuat data...</td></tr>';try{USERS=await call('getPortalUsers',TOKEN);filterUsers()}catch(e){body.innerHTML=`<tr><td colspan="6" class="error">${escapeHtml(e.message)}</td></tr>`}}
 function filterUsers(){
  const q=(document.getElementById('userSearch')?.value||'').trim().toLowerCase();
